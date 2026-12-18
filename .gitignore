@@ -1,0 +1,11 @@
+# Informes generados: contienen secretos de BitLocker
+[Bb][Ii][Tt][Ll][Oo][Cc][Kk][Ee][Rr]_*.txt
+
+# Versión alternativa conservada solo en local
+/c++/
+
+# Ejecutables y archivos de compilación
+*.exe
+*.obj
+*.o
+*.pdb
