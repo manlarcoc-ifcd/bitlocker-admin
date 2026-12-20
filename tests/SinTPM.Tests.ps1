@@ -341,7 +341,8 @@ function Abrir-ArchivoInforme {
             $caso.Llamadas.Add('SoloLectura')
             throw 'Carpeta de solo lectura.'
         }
-        $rutaEsperada = [IO.Path]::Combine($caso.CarpetaEsperada, ("BitLocker_{0}_{1}.txt" -f $env:COMPUTERNAME, $caso.Unidad[0]))
+        $nombre = if ($caso.NombreTxtEsperado) { $caso.NombreTxtEsperado } else { $env:COMPUTERNAME }
+        $rutaEsperada = [IO.Path]::Combine($caso.CarpetaEsperada, ("BitLocker_{0}_{1}.txt" -f $nombre, $caso.Unidad[0]))
         if ($Ruta -ne $rutaEsperada) { throw "Destino de informe inesperado: $Ruta" }
         $caso.RutaTxt = $Ruta
         $caso.Llamadas.Add('Informe')
@@ -354,6 +355,7 @@ function Abrir-ArchivoInforme {
         if ($caso.ErrorEn -eq 'RotacionTrasInforme') { $caso.Volumen.KeyProtector = @($recuperacionRenovada) }
     }
     elseif ($Ruta -like '*.csv') {
+        if ([IO.Path]::GetFileName($Ruta) -cne 'BitLocker_Inventario.csv') { throw "CSV inesperado: $Ruta" }
         $caso.RutaCsv = $Ruta
         $caso.IntentosCsv++
         if ($caso.ErrorEn -eq 'CsvOcupado' -and $caso.IntentosCsv -eq 1) { throw 'Cierre Excel.' }
@@ -362,10 +364,6 @@ function Abrir-ArchivoInforme {
     $archivo = [IO.MemoryStream]::new()
     if ($caso.Archivos.ContainsKey($Ruta)) {
         $bytes = $caso.Archivos[$Ruta].ToArray()
-        $archivo.Write($bytes, 0, $bytes.Length)
-    }
-    elseif ($Ruta -like '*.csv' -and $caso.CabeceraCsv -and $Ruta -notmatch '_v\d+\.csv$') {
-        $bytes = [Text.Encoding]::UTF8.GetBytes($caso.CabeceraCsv)
         $archivo.Write($bytes, 0, $bytes.Length)
     }
     $caso.Archivos[$Ruta] = $archivo
@@ -570,7 +568,7 @@ foreach ($nombreEmpresa in '  Oficina; Mesa 3  ', '') {
         $caso.CarpetaScript = 'C:\Herramienta'
         $caso.CarpetaEsperada = $caso.CarpetaScript
         $caso.Volumen.KeyProtector = @($recuperacionFicticia, $recuperacionRenovada)
-        if ($nombreEmpresa) { $caso.CabeceraCsv = '"Fecha";"Equipo";"Unidad"' }
+        $caso.NombreTxtEsperado = $nombreEmpresa.Trim()
         # Repetir una letra incorrecta, elegir C:, cambiar a E: y exportar junto al script.
         foreach ($respuesta in $nombreEmpresa, '??', '', 'C', 'E', '2') {
             $caso.Respuestas.Enqueue($respuesta)
@@ -591,10 +589,9 @@ foreach ($nombreEmpresa in '  Oficina; Mesa 3  ', '') {
             $caso.Informe -notcontains "Equipo: $env:COMPUTERNAME") {
             throw 'El TXT no conserva correctamente los nombres del equipo.'
         }
-        $sufijo = if ($nombreEsperado) { '_E_v2.csv' } else { '_E.csv' }
-        if ($caso.RutaCsv -notlike "*$sufijo" -or $caso.FilasCsv.Count -ne 2 -or
+        if ($caso.RutaCsv -ne 'C:\Herramienta\BitLocker_Inventario.csv' -or $caso.FilasCsv.Count -ne 2 -or
             ($caso.FilasCsv | Where-Object { $_.Equipo -ne $env:COMPUTERNAME -or $_.NombreEquipoEmpresa -cne $nombreEsperado })) {
-            throw 'El CSV debe conservar ambos nombres en cada fila sin modificar el CSV antiguo.'
+            throw 'El inventario debe conservar ambos nombres en cada fila.'
         }
     }
 }
@@ -850,6 +847,25 @@ Contrasena de usuario: ValidaDePrueba
     if ($pantalla -notmatch 'Contrasena de usuario \(segun informe\): ValidaDePrueba' -or
         $resumen -notmatch 'Solo pantalla') {
         throw 'No se mostro la contrasena encontrada en la carpeta indicada.'
+    }
+}
+
+Probar-Caso 'Opcion 8: consultar el TXT de Windows si el empresarial no contiene el ID actual' {
+    Simular-Datos -Modo ''
+    $script:NombreEquipoEmpresa = 'Mesa 7'
+    $caso.Volumen.KeyProtector = @($recuperacionFicticia, [pscustomobject]@{
+        KeyProtectorType = 'Password'
+        KeyProtectorId = '{22222222-2222-2222-2222-222222222222}'
+    })
+    $anterior = "ID del protector de contrasena: {22222222-2222-2222-2222-222222222222}`r`nContrasena de usuario: ValidaDePrueba"
+    $otro = "ID del protector de contrasena: {33333333-3333-3333-3333-333333333333}`r`nContrasena de usuario: AntiguaDePrueba"
+    $caso.Archivos["C:\Herramienta\BitLocker_$($env:COMPUTERNAME)_E.txt"] = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($anterior))
+    $caso.Archivos['C:\Herramienta\BitLocker_Mesa 7_E.txt'] = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($otro))
+    $caso.Respuestas.Enqueue('0')
+} '' -Opcion $consultar -Comprobar {
+    if ($caso.Mensajes -notcontains 'Contrasena de usuario (segun informe): ValidaDePrueba' -or
+        $caso.Mensajes -match 'AntiguaDePrueba' -or $caso.Prompts.Count -ne 1) {
+        throw 'No se localizo el informe anterior por el ID de contrasena vigente.'
     }
 }
 
@@ -1256,6 +1272,7 @@ foreach ($origen in 'Removable', 'Fixed') {
         $caso.CarpetaScript = 'E:\Kit de soporte'
         $caso.CarpetaEsperada = $caso.CarpetaScript
         $caso.Respuestas.Enqueue('Mesa 5')
+        $caso.NombreTxtEsperado = 'Mesa 5'
         $caso.Respuestas.Enqueue('C')
     } 'Recuperacion,Informe,EnableBDEWithNoTPM,UseAdvancedStartup,Cifrado,Informe,-status' -Opcion {
         $null = Seleccionar-Unidad
@@ -1350,9 +1367,59 @@ Probar-Caso 'TXT: una relectura incorrecta impide activar incluso si la escritur
     }
 }
 
+Probar-Caso 'Informes: diez equipos en la misma carpeta generan diez TXT y un inventario' {
+    $caso.CarpetaScript = 'X:\Custodia'
+    $caso.CarpetaEsperada = $caso.CarpetaScript
+    $caso.Volumen.KeyProtector = @($recuperacionFicticia)
+} ('Informe,' * 10 + 'Informe') -Opcion {
+    $equipoOriginal = $env:COMPUTERNAME
+    try {
+        # Mismo protector ficticio en todos los equipos. Repetir el primero al final.
+        foreach ($numero in (1..10 + 1)) {
+            $env:COMPUTERNAME = "PC$numero"
+            $script:NombreEquipoEmpresa = if ($numero -le 5) { "Mesa $numero" } else { '' }
+            $caso.NombreTxtEsperado = $script:NombreEquipoEmpresa
+            $caso.Respuestas.Enqueue('2')
+            & $consultar
+        }
+    }
+    finally { $env:COMPUTERNAME = $equipoOriginal }
+} -Comprobar {
+    if ($caso.Archivos.Count -ne 11 -or $caso.FilasCsv.Count -ne 10 -or
+        $caso.RutaCsv -ne 'X:\Custodia\BitLocker_Inventario.csv' -or
+        -not $caso.Archivos.ContainsKey('X:\Custodia\BitLocker_Mesa 1_C.txt') -or
+        -not $caso.Archivos.ContainsKey('X:\Custodia\BitLocker_PC10_C.txt') -or
+        ($caso.FilasCsv.Equipo -join ',') -ne 'PC1,PC2,PC3,PC4,PC5,PC6,PC7,PC8,PC9,PC10' -or
+        $resumen -notmatch 'Nuevas: 0, ya registradas: 1') {
+        throw 'Se dividio el inventario, se mezclaron los TXT o se repitio un equipo.'
+    }
+}
+
+Probar-Caso 'Informes: dos letras comparten inventario y los caracteres no validos solo se sustituyen en la ruta' {
+    $caso.CarpetaScript = 'X:\Custodia'
+    $caso.CarpetaEsperada = $caso.CarpetaScript
+    $script:NombreEquipoEmpresa = 'Planta 1\Oficina: A/B*?'
+    $caso.NombreTxtEsperado = 'Planta 1_Oficina_ A_B__'
+    $caso.Volumen.KeyProtector = @($recuperacionFicticia)
+    $caso.Respuestas.Enqueue('2')
+    $caso.Respuestas.Enqueue('2')
+} 'Informe,Informe' -Opcion {
+    & $consultar
+    $caso.Unidad = 'E:'
+    $caso.Volumen.VolumeType = 'Data'
+    Ejecutar-OpcionUnidad 'E:' '8' $caso.IdVolumen
+} -Comprobar {
+    if ($caso.Archivos.Count -ne 3 -or ($caso.FilasCsv.Unidad -join ',') -ne 'C:,E:' -or
+        $caso.Informe -cnotcontains "Nombre asignado por la empresa: $script:NombreEquipoEmpresa" -or
+        $caso.FilasCsv[1].NombreEquipoEmpresa -cne $script:NombreEquipoEmpresa) {
+        throw 'Se perdio una unidad o se altero el nombre empresarial en el contenido.'
+    }
+}
+
 Probar-Caso 'CSV: [2] y [8] no duplican filas y conservan la rotacion de la clave' {
     Simular-Datos
     $script:NombreEquipoEmpresa = 'Oficina; "Mesa 5"'
+    $caso.NombreTxtEsperado = 'Oficina; _Mesa 5_'
     $caso.Respuestas.Enqueue('2')
     $caso.Respuestas.Enqueue('2')
 } 'Recuperacion,Informe,Cifrado,Informe,-status,Informe,Informe' -Opcion {
@@ -1372,21 +1439,35 @@ Probar-Caso 'CSV: [2] y [8] no duplican filas y conservan la rotacion de la clav
     }
 }
 
-Probar-Caso 'CSV: dos cabeceras anteriores y nombre parecido a una formula de Excel' {
+Probar-Caso 'CSV: conservar el CSV individual anterior y evitar formulas y duplicados en el inventario' {
     $script:NombreEquipoEmpresa = '=1+2'
+    $caso.NombreTxtEsperado = '=1+2'
     $caso.Volumen.KeyProtector = @($recuperacionFicticia, $recuperacionFicticia)
     $caso.Respuestas.Enqueue('1')
     $caso.Respuestas.Enqueue('X:\Custodia')
     $caso.CarpetaEsperada = 'X:\Custodia'
-    $caso.CabeceraCsv = '"Fecha";"Equipo";"Unidad"'
-    $caso.RutaV2 = "X:\Custodia\BitLocker_$($env:COMPUTERNAME)_C_v2.csv"
+    $caso.RutaAnterior = "X:\Custodia\BitLocker_$($env:COMPUTERNAME)_C.csv"
     $caso.Anterior = '"Fecha";"Equipo";"NombreEquipoEmpresa";"Unidad"' + "`r`n" + '"Ayer";"PC";"Mesa 3";"C:"'
-    $caso.Archivos[$caso.RutaV2] = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($caso.Anterior))
+    $caso.Archivos[$caso.RutaAnterior] = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($caso.Anterior))
 } 'Informe' -Opcion $consultar -Comprobar {
-    if ($caso.RutaCsv -notlike '*_v3.csv' -or (Leer-ArchivoSimulado $caso.RutaV2) -cne $caso.Anterior -or
+    if ($caso.Archivos.Count -ne 3 -or (Leer-ArchivoSimulado $caso.RutaAnterior) -cne $caso.Anterior -or
         $caso.FilasCsv.Count -ne 1 -or $caso.FilasCsv[0].NombreEquipoEmpresa -cne "'=1+2" -or
         $caso.Informe -cnotcontains 'Nombre asignado por la empresa: =1+2') {
         throw 'Se modifico el historial anterior, se duplico la fila o se exporto una formula.'
+    }
+}
+
+Probar-Caso 'CSV: una cabecera incompatible conserva el inventario sin crear otro CSV' {
+    Simular-Datos -Modo ''
+    $caso.Volumen.KeyProtector = @($recuperacionFicticia)
+    $caso.Anterior = "Fecha;Equipo;Unidad`r`nAyer;PC;C:"
+    $caso.Archivos['C:\Herramienta\BitLocker_Inventario.csv'] = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($caso.Anterior))
+    $caso.Respuestas.Enqueue('2')
+    $caso.Respuestas.Enqueue('M')
+} 'Informe' -Opcion $consultar -Comprobar {
+    if ($caso.Archivos.Count -ne 2 -or (Leer-ArchivoSimulado $caso.RutaCsv) -cne $caso.Anterior -or
+        $resumen -notmatch 'CSV sin verificar' -or -not ($caso.Mensajes -match 'otras columnas')) {
+        throw 'El inventario incompatible debe conservarse y mostrarse el error.'
     }
 }
 

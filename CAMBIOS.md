@@ -23,12 +23,13 @@ Cambios desde la [publicación inicial](https://github.com/manlarcoc-ifcd/bitloc
 
 ### Informes TXT y CSV
 
-- **[2]** y **[8]** generan informes por equipo y letra de unidad. El TXT añade bloques y el CSV usa UTF-8 y separador `;`. Ambos pueden contener la clave de recuperación y la contraseña en texto plano.
-- El CSV evita filas repetidas y conserva los registros anteriores cuando cambia la recuperación. Si la cabecera es de una versión anterior, se mantiene el archivo y se usa `_v2.csv` o `_v3.csv`.
+- El TXT individual usa el nombre empresarial y la letra de unidad. Si se omite el nombre empresarial, usa el de Windows. **[8]** también consulta los TXT anteriores con el nombre de Windows.
+- **[2]** y **[8]** añaden las exportaciones de todos los equipos y unidades a `BitLocker_Inventario.csv`, uno por carpeta, con UTF-8 y separador `;`. El TXT y el CSV pueden contener la clave de recuperación y la contraseña en texto plano.
+- El inventario evita filas repetidas y conserva los registros anteriores cuando cambia la recuperación. Si la cabecera es incompatible, se avisa sin modificar el archivo. Los CSV individuales anteriores se conservan sin importarlos automáticamente.
 - Se bloquea el archivo durante la escritura y se vuelve a leer lo añadido. Si Excel bloquea el CSV, se puede reintentar, cambiar la carpeta o conservar solo el TXT sin repetir el cifrado.
 - Git excluye por nombre los informes TXT, CSV y los historiales LOG generados por la herramienta.
 
 ### Validación
 
-- La [batería de pruebas](tests/SinTPM.Tests.ps1) incluye 97 casos automatizados en Windows PowerShell 5.1 con datos ficticios.
+- La [batería de pruebas](tests/SinTPM.Tests.ps1) incluye 101 casos automatizados en Windows PowerShell 5.1 con datos ficticios, entre ellos la exportación de diez equipos a una misma carpeta.
 - En las [pruebas en dispositivos reales](README.md#pruebas-en-dispositivos-reales), tanto en una unidad USB como en `C:` con TPM, el cifrado avanzó hasta aproximadamente el 2 %. A continuación se pausó y se descifró cada unidad. Quedan pendientes el cifrado completo, el desbloqueo y la recuperación con la clave de 48 dígitos.

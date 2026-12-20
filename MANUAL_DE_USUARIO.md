@@ -13,7 +13,7 @@ Guía paso a paso para cifrar equipos Windows y unidades USB, guardar las claves
 | Elegir entre espacio usado y unidad completa | [Cifrar un pendrive o un disco de datos](#cifrar-un-pendrive-o-un-disco-de-datos) |
 | Pausar, suspender la protección o descifrar | [Progreso y mantenimiento](#progreso-y-mantenimiento) |
 | Exportar la clave o usarla si Windows la pide | [Consultar y usar la clave de recuperación](#consultar-y-usar-la-clave-de-recuperación) |
-| Abrir un CSV o reunir varios equipos | [Informes TXT y Excel](#informes-txt-y-excel) |
+| Consultar el inventario de equipos en Excel | [Informes TXT y Excel](#informes-txt-y-excel) |
 | Resolver un error y terminar la intervención | [Solución de problemas](#solución-de-problemas) |
 
 Edición de diciembre de 2026 · Los equipos, rutas y mensajes de ejemplo son ilustrativos.
@@ -172,10 +172,10 @@ Usa `[1]` para consultar el estado. La vista también se abre cuando Windows ace
 
 ```text
 RESULTADO DE LA OPERACION | PC01 (Recepcion 03) | C:
-[OK] TXT de recuperacion verificado: E:\Kit\BitLocker_PC01_C.txt
+[OK] TXT de recuperacion verificado: E:\Kit\BitLocker_Recepcion 03_C.txt
 [OK] Protectores de recuperacion verificados: 1
 [OK] Windows acepto la solicitud de cifrado.
-[OK] CSV verificado: E:\Kit\BitLocker_PC01_C.csv | Nuevas: 1, ya registradas: 0
+[OK] CSV verificado: E:\Kit\BitLocker_Inventario.csv | Nuevas: 1, ya registradas: 0
 Cifrado en curso (35 % cifrado) | Proteccion: Activa
 ```
 
@@ -211,7 +211,7 @@ Si Windows arranca y la unidad está accesible, puedes consultar la clave con `[
 | `[2]` Junto al programa | Guarda en la carpeta indicada en pantalla. En el propio disco protegido solo se permite si la unidad ya está completamente cifrada y desbloqueada. Conserva además una copia externa. |
 | `[0]` Solo pantalla | Deja los datos visibles sin crear archivos. Pulsa **Enter** al terminar. |
 
-BitLocker no devuelve la contraseña que escribiste. La opción `[8]` solo puede mostrarla si encuentra un TXT que la vincule al ID del protector de contraseña actual.
+BitLocker no devuelve la contraseña. `[8]` busca el TXT por el nombre empresarial indicado al inicio y luego por el de Windows. Solo muestra la contraseña si coincide el ID del protector actual.
 
 ### Si Windows o un USB te piden la clave
 
@@ -224,25 +224,27 @@ BitLocker no devuelve la contraseña que escribiste. La opción `[8]` solo puede
 
 ## Informes TXT y Excel
 
-Las opciones `[2]` y `[8]` indican en el resumen la ruta real de cada archivo. El nombre utiliza el equipo de Windows y la letra de unidad. El nombre empresarial se incluye dentro del informe.
+Guarda los informes de `[2]` y `[8]` en la misma carpeta. Con diez nombres distintos y una unidad por equipo tendrás **diez TXT y un solo CSV**. El resumen indica la ruta de cada archivo.
 
 | Ejemplo | Contenido |
 | --- | --- |
-| `BitLocker_PC01_C.txt` | Bloques por intervención. Contiene la recuperación y, cuando está disponible, la contraseña literal. |
-| `BitLocker_PC01_C.csv` | Filas para Excel con equipo, nombre empresarial, fabricante, modelo, serie, unidad, fecha y datos de los protectores. |
+| `BitLocker_Recepción 03_C.txt` | TXT de `C:` con el nombre empresarial. Si lo omites, se usa el nombre de Windows: `BitLocker_PC01_C.txt`. |
+| `BitLocker_Inventario.csv` | Todos los equipos y unidades, con ambos nombres, fabricante, modelo, serie, fecha y datos de los protectores. |
 
-Si una cabecera anterior tiene otras columnas, el programa conserva ese archivo y puede usar `_v2.csv` o `_v3.csv`. El mensaje `Nuevas: 0, ya registradas: 1` significa que la fila ya existía y no se duplicó. Las claves nuevas se añaden sin borrar las anteriores.
+El TXT añade bloques por nombre y letra con la recuperación y, si se conoce, la contraseña literal. En el inventario, `Nuevas: 0, ya registradas: 1` indica que la fila ya existía y no se duplicó. Las claves nuevas se añaden sin borrar las anteriores.
 
-### Abrir un CSV sin perder ceros iniciales
+### Abrir el inventario sin perder ceros iniciales
 
-1. Abre un libro en blanco en Excel. Elige **Datos > Desde texto/CSV** y selecciona el archivo del resumen.
+1. Abre un libro en blanco en Excel. Elige **Datos > Desde texto/CSV** y selecciona `BitLocker_Inventario.csv` en la carpeta de los informes.
 2. Escoge **UTF-8** como origen y **punto y coma** (`;`) como delimitador. Comprueba que cada dato ocupe su columna.
 3. Si aparece la opción de detección de tipos, elige **No detectar tipos de datos**. También puedes pulsar **Transformar datos**, quitar el paso automático **Tipo cambiado** y establecer la serie, los ID, las claves y las contraseñas como **Texto**.
 4. Pulsa **Cargar** o **Cerrar y cargar**. Si un valor parece una fórmula, el CSV puede anteponer un apóstrofo. Consulta el TXT para ver el valor literal.
 
-### Reunir varios equipos en Excel
+### Actualizar el libro y consultar CSV anteriores
 
-En Excel con Power Query, abre **Datos > Obtener datos > Desde un archivo > Desde una carpeta**. Filtra los archivos `.csv` con las mismas columnas, combínalos y aplica los tipos de texto anteriores. Usa **Actualizar todo** al recibir más archivos. Restringe el acceso al libro igual que a los informes.
+Tras añadir equipos, usa **Datos > Actualizar todo**. Los CSV individuales anteriores se conservan sin importarse. Para añadir la recuperación actual, usa `[8]` en cada equipo y elige la carpeta del inventario.
+
+Para reunir CSV anteriores con las mismas columnas, usa Power Query: **Datos > Obtener datos > Desde un archivo > Desde una carpeta**. Restringe el acceso al libro igual que a los informes.
 
 > **Si Excel bloquea el CSV**, ciérralo y pulsa **R** para reintentar. Con **C** cambias solo la carpeta del CSV; con **M** mantienes solo el TXT. Estas opciones no vuelven a solicitar el cifrado.
 

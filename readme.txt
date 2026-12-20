@@ -12,7 +12,7 @@ de manage-bde.
 Esta pensada para tecnicos que administran la unidad de Windows,
 discos secundarios, pendrives y discos externos.
 
-Ademas de las 97 pruebas automatizadas, se probo el cifrado en dos
+Ademas de las 101 pruebas automatizadas, se probo el cifrado en dos
 unidades reales: un USB y C: de Windows con TPM. En ambas se
 inicio el cifrado [2], se pauso [3] al llegar aproximadamente al
 2 % y despues se descifro la unidad [5]. Quedan pendientes el
@@ -40,15 +40,12 @@ La estructura del proyecto es:
   ps\Ejecutar-BitLocker-Admin.bat Lanzador: pide permisos de admin y
                                  ejecuta bitlocker.ps1.
   readme.txt                     Este archivo.
-  ps\BitLocker_<equipo>_<unidad>.txt
-                                 Informes que genera el script, uno por
-                                 unidad. Se guardan junto al script si
-                                 esa carpeta esta fuera del disco
-                                 protegido; si no, en otra unidad.
-                                 Ejemplo: BitLocker_PC01_C.txt
-  ps\BitLocker_<equipo>_<unidad>.csv
-                                 Datos para Excel por equipo y letra.
-                                 Ejemplo: BitLocker_PC01_E.csv
+  ps\BitLocker_<nombre>_<letra>.txt
+                                 Informe por nombre y unidad. Usa el
+                                 nombre empresarial o el de Windows.
+                                 Ejemplo: BitLocker_Recepcion 03_C.txt
+  ps\BitLocker_Inventario.csv     Un CSV por carpeta para todos los
+                                 equipos y unidades (seccion 5).
 
 2. REQUISITOS
 --------------------------------------------------------------------
@@ -270,9 +267,10 @@ remoto, se administran las unidades del equipo de esa sesion.
         (KeyProtectorId) y su clave numerica de 48 digitos.
       - ID del protector de contrasena, si existe. BitLocker nunca
         devuelve la contrasena de usuario. En Windows y datos se lee
-        del informe .txt si coincide el ID del protector actual. Si
-        no esta junto al script, permite indicar otra carpeta donde
-        buscar el informe.
+        del TXT si coincide el ID del protector actual. Busca por
+        el nombre empresarial indicado al inicio y despues por el
+        nombre de Windows. Si no la encuentra junto al script,
+        permite indicar otra carpeta donde buscar el informe.
     Despues pregunta que hacer:
       [1] Elegir una carpeta en otro disco, en un USB o en la red.
       [2] Guardar junto al script. Dentro de la unidad protegida solo
@@ -301,9 +299,15 @@ protegido. Si no lo esta, se pide una carpeta existente en otro disco
 o USB o en un servidor remoto, por ejemplo \\servidor\Soporte\Claves.
 No se aceptan como destino de red recursos del propio equipo.
 
-    BitLocker_<nombre-del-equipo>_<letra>.txt
-    BitLocker_<nombre-del-equipo>_<letra>.csv
-    Ejemplo:  BitLocker_PC01_C.txt y BitLocker_PC01_C.csv
+    BitLocker_Recepcion 03_C.txt  Con nombre empresarial Recepcion 03.
+    BitLocker_PC02_C.txt          Sin nombre empresarial, en PC02.
+    BitLocker_Inventario.csv      Todos los equipos de la carpeta.
+
+El TXT usa el nombre empresarial o, si se omite, el de Windows.
+Los caracteres no validos para un archivo se sustituyen por _ solo
+en la ruta. Si coinciden nombre y letra, se anaden bloques al mismo
+TXT. Con diez nombres distintos y una unidad por equipo en la misma
+carpeta se generan diez TXT y un unico CSV para Excel.
 
 El campo Equipo conserva el nombre de Windows. El nombre asignado por
 la empresa se incluye en el TXT y en la columna NombreEquipoEmpresa
@@ -311,13 +315,15 @@ del CSV para Excel. Si se omite, no aparece la linea en el TXT y la
 celda queda vacia. Tambien se incluyen fabricante, modelo y numero
 de serie del equipo. No es el numero de serie del pendrive.
 
-El TXT anade bloques. En el CSV se evita repetir registros al volver
-a exportar los mismos datos, incluso al usar [8] despues de [2].
-Se conservan los anteriores si cambia la recuperacion o se aporta
-informacion nueva como la contrasena o el nombre empresarial. Si la
-cabecera antigua tiene otras columnas, se conserva ese archivo y se
-usa el sufijo _v2.csv o _v3.csv. El resumen muestra la ruta utilizada
-y cuantas filas se anadieron o ya estaban registradas.
+El inventario evita repetir registros al exportar los mismos datos,
+incluso al usar [8] despues de [2]. Se conservan los anteriores si
+cambia la recuperacion o se aporta informacion nueva como la
+contrasena o el nombre empresarial. El resumen muestra la ruta
+utilizada y cuantas filas se anadieron o ya estaban registradas.
+Si el inventario tiene otras columnas, el programa avisa y no lo
+modifica. Los CSV individuales anteriores se conservan sin importarse.
+Para incluir la recuperacion actual de un equipo, usa [8] y elige
+la carpeta del inventario.
 
 El CSV usa UTF-8 y separador ";". En Excel: Datos > Desde texto/CSV.
 Importa como Texto los identificadores, las contrasenas y el numero

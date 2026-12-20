@@ -39,10 +39,10 @@ Las opciones **[2]**, **[4]** y **[5]** abren automáticamente la vista en direc
 
 ```text
 RESULTADO DE LA OPERACION | PC01 (Recepcion 03) | C:
-[OK] TXT de recuperacion verificado: E:\Kit\BitLocker_PC01_C.txt
+[OK] TXT de recuperacion verificado: E:\Kit\BitLocker_Recepcion 03_C.txt
 [OK] Protectores de recuperacion verificados: 1
 [OK] Windows acepto la solicitud de cifrado.
-[OK] CSV verificado: E:\Kit\BitLocker_PC01_C.csv | Nuevas: 1, ya registradas: 0
+[OK] CSV verificado: E:\Kit\BitLocker_Inventario.csv | Nuevas: 1, ya registradas: 0
 Cifrado en curso (35 % cifrado) | Proteccion: Activa
 ```
 
@@ -84,7 +84,16 @@ Si la activación falla después de preparar la recuperación o aplicar la direc
 
 ## Informes y custodia de claves
 
-Las opciones **[2]** y **[8]** generan `BitLocker_<equipo>_<letra>.txt` y `BitLocker_<equipo>_<letra>.csv`. El campo `Equipo` conserva el nombre de Windows. El nombre asignado por la empresa (por ejemplo, `Recepción 03`) se guarda en `NombreEquipoEmpresa`. Si pulsaste **Enter**, se omite la línea del TXT y la celda queda vacía. Ambos archivos incluyen fabricante, modelo y número de serie del equipo, también al trabajar con un USB.
+Si guardas los informes de **[2]** o **[8]** en la misma carpeta, todos los equipos y unidades comparten **`BitLocker_Inventario.csv`**. Por ejemplo, al exportar `C:` de diez equipos con nombres distintos, obtienes **10 TXT individuales y 1 CSV para Excel**.
+
+| Equipo de Windows | Nombre empresarial | Informe individual |
+| --- | --- | --- |
+| `PC01` | `Recepción 03` | `BitLocker_Recepción 03_C.txt` |
+| `PC02` | Omitido con **Enter** | `BitLocker_PC02_C.txt` |
+
+El TXT se identifica por el nombre y la letra de unidad. Usa nombres distintos para cada equipo: si coinciden el nombre y la letra, se añaden bloques al mismo TXT. Los caracteres que Windows no admite en un nombre de archivo se sustituyen por `_` solo en la ruta.
+
+Dentro de los informes, `Equipo` siempre conserva el nombre de Windows. Si omites el nombre empresarial, se omite su línea en el TXT y la columna `NombreEquipoEmpresa` queda vacía en el CSV. Ambos archivos incluyen fabricante, modelo y número de serie del ordenador, también al trabajar con un USB.
 
 ### Pendrive y unidad de red
 
@@ -96,7 +105,7 @@ Lleva el `.bat` y el `.ps1` juntos. En **[2]** se propone automáticamente su ca
 
 Al arrancar desde una letra de red, el lanzador resuelve su ruta UNC antes de solicitar elevación. Si una letra de red no aparece después de elevar, indica directamente `\\servidor\recurso\carpeta`. La cuenta elevada necesita acceso al programa y permisos de lectura y escritura para verificar los informes. Si la carpeta es de solo lectura o falla la verificación del TXT de recuperación, **[2]** permite elegir otro destino. En ese momento **Enter** cancela la activación.
 
-La opción **[8]** muestra el ID y la clave de recuperación de cada protector. También muestra la contraseña si encuentra un TXT accesible cuyo ID coincida con el protector actual; si no está junto al script, permite indicar otra carpeta. BitLocker no devuelve esta contraseña. Después pregunta qué hacer:
+La opción **[8]** muestra el ID y la clave de recuperación de cada protector. Para localizar la contraseña, busca el TXT con el nombre empresarial indicado al inicio y después con el nombre de Windows, como en versiones anteriores. Solo muestra la contraseña si coincide el ID del protector actual. Si no la encuentra junto al script, permite indicar otra carpeta. BitLocker no devuelve esta contraseña. Después pregunta qué hacer:
 
 - **[1] Elegir una carpeta** en otro disco, USB o red.
 - **[2] Guardar junto al script**. Solo se permite dentro de la unidad protegida si ya está **completamente cifrada y desbloqueada**. Esa copia sirve mientras Windows arranque, pero no para recuperar el equipo si la unidad queda bloqueada.
@@ -108,14 +117,15 @@ Cuando no se guarda archivo durante **[2]**, **[8]** puede volver a mostrar la c
 
 ### CSV para Excel
 
-- El TXT añade bloques por intervención. El CSV usa UTF-8 y separador `;`. En Excel usa **Datos → Desde texto/CSV** e importa como **Texto** los identificadores, las contraseñas y el número de serie para conservar los ceros iniciales. Los campos que podrían interpretarse como fórmulas llevan un apóstrofo de protección en el CSV; el TXT conserva el valor literal.
+- En Excel usa **Datos → Desde texto/CSV** y selecciona `BitLocker_Inventario.csv` con UTF-8 y separador `;`. Importa como **Texto** los identificadores, las contraseñas y el número de serie para conservar los ceros iniciales. Los campos que podrían interpretarse como fórmulas llevan un apóstrofo de protección en el CSV; el TXT conserva el valor literal.
 - Repetir una exportación con los mismos datos, incluso desde **[8]** después de **[2]**, no duplica filas. Se conserva la fila anterior cuando cambia la clave, el protector o se aporta información nueva como la contraseña o el nombre empresarial.
-- Si un CSV anterior tiene otras columnas, se conserva y se usa `_v2.csv` o `_v3.csv`. El resumen indica la ruta efectiva y el número de filas nuevas y ya registradas.
+- Los CSV individuales de versiones anteriores se conservan y no se importan automáticamente. Para incorporar la recuperación actual de un equipo, usa **[8]** y elige la carpeta del inventario.
+- El resumen indica la ruta efectiva y el número de filas nuevas y ya registradas. Si el inventario tiene columnas incompatibles, el programa avisa y conserva el archivo sin modificarlo.
 - La herramienta bloquea el archivo durante la comprobación y escritura, y vuelve a leer lo añadido. Si Excel tiene el CSV bloqueado, ciérralo y pulsa **R** para reintentar, **C** para cambiar solo la carpeta del CSV o **M** para mantener solo el TXT. Estas opciones no repiten el cifrado.
 
 ## Pruebas automatizadas
 
-Para ejecutar los 97 casos automatizados desde la raíz del proyecto:
+Para ejecutar los 101 casos automatizados desde la raíz del proyecto:
 
 ```powershell
 powershell.exe -NoProfile -File .\tests\SinTPM.Tests.ps1
@@ -125,7 +135,7 @@ Las pruebas simulan la consola, el TPM, el almacenamiento, el registro, BitLocke
 
 Las pruebas de arranque comprueban la salida en Home, la falta de herramientas, los errores al listar unidades y la selección con un TPM ausente o indeterminado.
 
-Los informes se escriben y leen en memoria con datos ficticios. Se prueban las rutas USB y de red, los datos de hardware, la rectificación de la contraseña, la detección de duplicados, los formatos anteriores, los reintentos, los fallos de verificación y los resúmenes sin claves.
+Los informes se escriben y leen en memoria con datos ficticios. Se simulan diez equipos que comparten un inventario, varias letras y la consulta de TXT anteriores. También se prueban las rutas USB y de red, los datos de hardware, la rectificación de la contraseña, la detección de duplicados, los reintentos, los fallos de verificación y los resúmenes sin claves.
 
 ## Pruebas en dispositivos reales
 

@@ -809,9 +809,15 @@ function Obtener-Protector-ClaveUsuario {
 }
 
 function Obtener-RutaInforme {
-    param([string]$Unidad, [string]$Carpeta)
+    param([string]$Unidad, [string]$Carpeta, [string]$NombreEmpresa = $script:NombreEquipoEmpresa)
 
-    $nombre = "BitLocker_{0}_{1}.txt" -f $env:COMPUTERNAME, $Unidad[0]
+    # Solo adaptar el nombre del archivo. El TXT y el CSV conservan el dato original.
+    $equipo = if ([string]::IsNullOrWhiteSpace($NombreEmpresa)) {
+        $env:COMPUTERNAME
+    } else {
+        $NombreEmpresa.Split([IO.Path]::GetInvalidFileNameChars()) -join '_'
+    }
+    $nombre = "BitLocker_{0}_{1}.txt" -f $equipo, $Unidad[0]
     return [IO.Path]::Combine($Carpeta, $nombre)
 }
 
@@ -988,40 +994,39 @@ function Escribir-CsvBitLocker {
     })
 
     $cabecera = $filas[0].PSObject.Properties.Name -join ';'
-    $nombre = "BitLocker_{0}_{1}" -f $env:COMPUTERNAME, $Unidad[0]
     $null = Obtener-VolumenSeleccionado -Unidad $Unidad -IdVolumen $Datos.IdVolumen
     $carpeta = Validar-CarpetaInforme -Ruta $Carpeta -Unidad $Unidad -Datos $Datos -PermitirDentro:$PermitirDentro
-    # No mezclar columnas con los dos formatos anteriores ni sobrescribirlos.
-    foreach ($sufijo in '', '_v2', '_v3') {
-        $ruta = [IO.Path]::Combine($carpeta, "$nombre$sufijo.csv")
-        $archivo = Abrir-ArchivoInforme -Ruta $ruta
-        try {
-            $texto = Leer-TextoInforme -Archivo $archivo
-            # Excel puede quitar las comillas de los nombres al volver a guardar.
-            if ($texto -and $texto.Split("`n", 2)[0].TrimEnd("`r").Replace('"', '') -cne $cabecera) { continue }
-            $guardadas = @(if ($texto) { ConvertFrom-Csv -InputObject $texto -Delimiter ';' -ErrorAction Stop })
-            $nuevas = @()
-            foreach ($fila in $filas) {
-                if (-not (Test-FilaRegistrada -Fila $fila -Guardadas ($guardadas + $nuevas))) {
-                    $nuevas += $fila
-                }
-            }
-            if ($nuevas.Count) {
-                $lineas = @($nuevas | ConvertTo-Csv -Delimiter ';' -NoTypeInformation)
-                if ($texto) { $lineas = $lineas | Select-Object -Skip 1 }
-                $bloque = ($lineas -join "`r`n") + "`r`n"
-                if ($texto -and -not $texto.EndsWith("`n")) { $bloque = "`r`n" + $bloque }
-                Agregar-TextoVerificado -Archivo $archivo -Texto $bloque
-            }
-            return [pscustomobject]@{
-                Ruta = $ruta
-                Nuevas = $nuevas.Count
-                Existentes = $filas.Count - $nuevas.Count
+
+    # Un inventario por carpeta para todos los equipos y unidades.
+    $ruta = [IO.Path]::Combine($carpeta, 'BitLocker_Inventario.csv')
+    $archivo = Abrir-ArchivoInforme -Ruta $ruta
+    try {
+        $texto = Leer-TextoInforme -Archivo $archivo
+        # Excel puede quitar las comillas de los nombres al volver a guardar.
+        if ($texto -and $texto.Split("`n", 2)[0].TrimEnd("`r").Replace('"', '') -cne $cabecera) {
+            throw "El inventario tiene otras columnas: $ruta. Revise la cabecera o elija otra carpeta."
+        }
+        $guardadas = @(if ($texto) { ConvertFrom-Csv -InputObject $texto -Delimiter ';' -ErrorAction Stop })
+        $nuevas = @()
+        foreach ($fila in $filas) {
+            if (-not (Test-FilaRegistrada -Fila $fila -Guardadas ($guardadas + $nuevas))) {
+                $nuevas += $fila
             }
         }
-        finally { $archivo.Dispose() }
+        if ($nuevas.Count) {
+            $lineas = @($nuevas | ConvertTo-Csv -Delimiter ';' -NoTypeInformation)
+            if ($texto) { $lineas = $lineas | Select-Object -Skip 1 }
+            $bloque = ($lineas -join "`r`n") + "`r`n"
+            if ($texto -and -not $texto.EndsWith("`n")) { $bloque = "`r`n" + $bloque }
+            Agregar-TextoVerificado -Archivo $archivo -Texto $bloque
+        }
+        return [pscustomobject]@{
+            Ruta = $ruta
+            Nuevas = $nuevas.Count
+            Existentes = $filas.Count - $nuevas.Count
+        }
     }
-    throw 'Los CSV existentes tienen otras columnas. Seleccione otra carpeta.'
+    finally { $archivo.Dispose() }
 }
 
 # El reintento solo repite el CSV. La recuperacion y, en [2], la solicitud
@@ -1057,14 +1062,16 @@ function Exportar-CsvInforme {
 function Leer-ContrasenaInforme {
     param([string]$Unidad, [string]$Carpeta, [string]$IdClaveUsuario)
 
-    $rutaInforme = Obtener-RutaInforme -Unidad $Unidad -Carpeta $Carpeta
-    $contenido = Get-Content -LiteralPath $rutaInforme -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
-    if (-not $contenido) { return }
+    # Los informes anteriores y los creados al omitir el nombre usan el de Windows.
+    $rutaActual = Obtener-RutaInforme -Unidad $Unidad -Carpeta $Carpeta
+    $rutaWindows = Obtener-RutaInforme -Unidad $Unidad -Carpeta $Carpeta -NombreEmpresa ''
     $idEscapado = [regex]::Escape($IdClaveUsuario)
     $patron = "(?im)^ID del protector de contrasena: $idEscapado\r?\nContrasena de usuario: ([^\r\n]+)"
-    $coincidencia = [regex]::Matches([string]$contenido, $patron) | Select-Object -Last 1
-    if ($coincidencia) {
-        return $coincidencia.Groups[1].Value
+    foreach ($ruta in ($rutaActual, $rutaWindows | Select-Object -Unique)) {
+        $contenido = Get-Content -LiteralPath $ruta -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+        if (-not $contenido) { continue }
+        $coincidencia = [regex]::Matches([string]$contenido, $patron) | Select-Object -Last 1
+        if ($coincidencia) { return $coincidencia.Groups[1].Value }
     }
 }
 
