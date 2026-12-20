@@ -9,22 +9,23 @@ para Windows (Ejecutar-BitLocker-Admin.bat) que permite administrar
 BitLocker desde un menu de texto, sin tener que recordar los comandos
 de manage-bde.
 
-Esta pensada para tecnicos que activan BitLocker en equipos de
-usuarios, con una ruta para equipos SIN chip TPM. Esta ruta se ha
-verificado con mocks; falta probar el arranque y la recuperacion en
-Windows sin TPM. Consulta README.md para la prueba reproducible.
+Esta pensada para tecnicos que administran la unidad de Windows,
+discos secundarios, pendrives y discos externos. Las rutas de datos
+y de Windows (con y sin TPM) se han probado con simulaciones. Consulta
+README.md para las pruebas reproducibles y las pruebas reales pendientes.
 El script:
 
-  - Comprueba si el equipo tiene TPM disponible.
-  - Con TPM: activa BitLocker con TPM y crea protector de clave de
-    recuperacion, sin pedir ninguna contrasena al usuario.
-  - Sin TPM: pide una contrasena de BitLocker (dos veces, visible
-    en pantalla para que el tecnico la vea al escribirla), la usa
-    para cifrar y la guarda en el informe.
-  - Al activar, genera un informe .txt junto al script con el ID del
-    protector y la clave de recuperacion (y la contrasena de usuario
-    si el equipo no tiene TPM), para que quede constancia escrita.
-  - Incluye una opcion de menu para volver a ver esos datos.
+  - En Windows, usa TPM si esta presente o contrasena si esta ausente.
+  - En unidades de datos, pide contrasena independientemente del TPM y
+    permite cifrar solo el espacio utilizado o toda la unidad.
+  - Identifica el equipo y el origen del programa (disco, USB o red).
+  - Guarda y verifica un TXT y un CSV para Excel. Antes de cifrar
+    comprueba que la recuperacion quede fuera del disco protegido,
+    o la muestra en pantalla para copiarla si se omite la carpeta.
+  - Incluye una opcion de menu para volver a ver esos datos, guardarlos
+    en otra unidad, guardarlos junto al script si la unidad ya esta
+    cifrada o dejarlos en pantalla para una foto.
+  - Resume el resultado, el progreso y el estado de la proteccion.
 
 La estructura del proyecto es:
 
@@ -33,9 +34,14 @@ La estructura del proyecto es:
                                  ejecuta bitlocker.ps1.
   readme.txt                     Este archivo.
   ps\BitLocker_<equipo>_<unidad>.txt
-                                 Informes que genera el script al
-                                 activar BitLocker, uno por unidad.
+                                 Informes que genera el script, uno por
+                                 unidad. Se guardan junto al script si
+                                 esa carpeta esta fuera del disco
+                                 protegido; si no, en otra unidad.
                                  Ejemplo: BitLocker_PC01_C.txt
+  ps\BitLocker_<equipo>_<unidad>.csv
+                                 Datos para Excel por equipo y letra.
+                                 Ejemplo: BitLocker_PC01_E.csv
 
 2. REQUISITOS
 --------------------------------------------------------------------
@@ -43,8 +49,8 @@ La estructura del proyecto es:
     Enterprise o Education) y la herramienta manage-bde.exe.
   - Permisos de administrador. Sin ellos el script avisa y sale.
   - PowerShell (Windows PowerShell 5.1 es suficiente).
-  - TPM 2.0/1.2 disponible para Windows (opcional): si no hay TPM,
-    el script cifra con contrasena en lugar de con TPM.
+  - TPM 2.0/1.2 opcional para la unidad de Windows. Se usa el modulo
+    Storage para identificar unidades y localizar los informes.
   - La unidad a cifrar debe existir y ser valida para BitLocker
     (el script comprueba que Get-BitLockerVolume la encuentra).
 
@@ -54,77 +60,173 @@ que solicita la elevacion (UAC) y lanza PowerShell con
 -ExecutionPolicy Bypass solo para esa ejecucion (no cambia la
 politica del equipo de forma permanente).
 
+Lleva el .bat y el .ps1 juntos. Si arrancas desde una letra de red,
+se convierte a su ruta UNC antes de pedir la elevacion para conservar
+el acceso aunque Windows oculte la letra. La cuenta de administrador
+debe poder leer el programa y leer y escribir en la carpeta elegida
+para los informes. Puedes indicar directamente \\servidor\recurso.
+
+Que equipo se administra al abrir el programa desde la red?
+En la pantalla inicial, "Equipo" identifica el ordenador donde se
+ejecuta PowerShell. "Ejecucion" identifica el origen del programa.
+Si desde PC01 abres \\SERVIDOR\BitLocker\Ejecutar-BitLocker-Admin.bat
+y confirmas el cifrado de C:, se cifra C: de PC01. El servidor puede
+guardar los informes de PC01. Si abres el .bat dentro de Escritorio
+remoto, se administran las unidades del equipo de esa sesion.
+
 3. COMO FUNCIONA (FLUJO GENERAL)
 --------------------------------------------------------------------
-1. Al arrancar, bitlocker.ps1 comprueba que se ejecuta como
-   administrador. Si no, muestra un aviso y termina.
-2. Calcula la carpeta del script ($PSScriptRoot): ahi se guardaran
-   los informes .txt, estes donde estes al ejecutar el .bat.
-3. Pide la unidad de trabajo (Seleccionar-Unidad): muestra una tabla
-   con las unidades que conoce BitLocker (MountPoint, VolumeStatus,
-   ProtectionStatus y EncryptionPercentage) y valida la letra escrita
-   (C, D, E...). Se repite hasta introducir una unidad valida.
-4. Muestra el menu principal y repite hasta pulsar [0] Salir.
+1. Al arrancar, bitlocker.ps1 comprueba el token de administrador.
+   Si se abre con el .bat, solicita la elevacion solo si hace falta.
+   Si se abre directamente sin esos permisos, muestra un aviso.
+2. Detecta el origen del programa. Al cifrar, usa su carpeta si
+   esta en otro disco fisico (incluido un USB) o en otro equipo de
+   la red. Si no, solicita otro destino o permite mostrar los datos
+   en pantalla antes de activar (seccion 5).
+3. Muestra el nombre de Windows, fabricante, modelo y numero de serie
+   del equipo. Si no se puede leer un dato de hardware, indica
+   "No disponible". Muestra la edicion, version y compilacion si se
+   pueden leer, y el estado del TPM. En Windows Home, si faltan
+   herramientas de BitLocker o si no se puede obtener ninguna
+   unidad, indica el motivo y espera una tecla para salir. La
+   ausencia de TPM no impide continuar.
+   Si puede continuar, muestra una tabla con letra, tipo, capacidad,
+   estado de cifrado, proteccion y porcentaje. Bajo la lista pregunta
+   el nombre asignado al equipo por la empresa (ENTER para omitir).
+   Luego pide la letra de la unidad (C, D, E...) hasta que sea valida.
+   El nombre se pide una sola vez por sesion, aunque cambies de unidad.
+4. Muestra el menu principal agrupado por funciones hasta pulsar
+   [0] Salir. Cada opcion limpia la pantalla y muestra el nombre de
+   la operacion y la unidad de trabajo.
 5. Casi todas las operaciones destructivas o de cifrado piden
    confirmacion previa ("Confirma la operacion? (S/N)"): solo se
    ejecuta si se responde S. Responder otra cosa cancela.
+   Los comandos usan el ID del volumen que se guardo al elegir la
+   unidad. Si la letra ahora pertenece a otro volumen, se cancela
+   la operacion. Usa [9] para volver a seleccionar la unidad.
 6. Si un comando falla, el error se captura y se muestra en rojo
    ("ERROR: ...") y el programa vuelve al menu.
-7. Tras cada opcion (excepto Salir y Cambiar unidad) el script hace
-   una pausa con "Pulse ENTER para volver al menu" para que se pueda
-   leer el resultado.
+7. El resumen de [2] a [8] muestra los pasos confirmados, los fallos
+   y el estado que comunica Windows. En [2], [4] y [5] se abre la
+   vista en directo tras aceptar Windows la solicitud. Pulsa cualquier
+   tecla para volver desde esa vista; en el resto, pulsa ENTER.
 
 4. QUE HACE CADA OPCION DEL MENU
 --------------------------------------------------------------------
 
-[1] Comprobar estado de BitLocker
-    Ejecuta:  manage-bde -status <unidad>
-    Muestra el estado de la unidad: si esta cifrada, en cifrado o en
-    descifrado, el porcentaje, el metodo de cifrado y los protectores
-    activos. Es la opcion de solo lectura; no cambia nada.
+[1] Ver estado y progreso en directo
+    Muestra el detalle de manage-bde -status <unidad> y consulta el
+    progreso cada segundo. La barra representa la parte cifrada de la
+    unidad: aumenta al cifrar y disminuye al descifrar.
+
+    [#######-------------] Cifrado en curso (35 % cifrado)
+    10:01:30 | Pulse cualquier tecla para volver al menu.
+
+    La vista sigue abierta aunque se pause o termine la conversion.
+    Pulsa cualquier tecla para volver directamente al menu. BitLocker
+    continua trabajando. Un porcentaje redondeado al 100 % no
+    significa por si solo que la unidad este cifrada y protegida.
+
+    Si la unidad de Windows tiene TPM y BitLocker espera un reinicio
+    para la prueba de hardware, la barra muestra "Cifrado pendiente de
+    reinicio (0 % cifrado)" y un aviso. En ese estado la unidad sigue
+    descifrada y la proteccion desactivada; guarda la clave y reinicia
+    el equipo. El cifrado comenzara automaticamente tras la prueba.
+
+    Si otra unidad ocupa la misma letra, la vista se detiene.
+    Si Windows no facilita el progreso al entrar, se muestra el estado
+    estatico de manage-bde. En consolas sin lectura de teclas, usa ENTER.
 
 [2] Activar cifrado de la unidad
-    Pide confirmacion y consulta el TPM. Si Get-Tpm y la consulta
-    alternativa por CIM no permiten determinar el estado, muestra el
-    motivo y cancela sin pedir contrasena ni cambiar la unidad o
-    la directiva. Si puede confirmar el estado:
+    Comprueba que la unidad esta desbloqueada, totalmente descifrada,
+    sin proteccion activa ni un protector de contrasena previo.
+    Si no reconoce el tipo de volumen, cancela.
+
+    UNIDADES DE DATOS (incluidos USB y discos secundarios)
+    -----------------------------------------------------
+    Muestra letra, tipo, capacidad y proteccion. Consulta tambien el
+    bus para distinguir discos USB que Windows presenta como fijos.
+    El TPM no interviene y no se cambia la directiva de arranque.
+
+      [1] Solo espacio usado: para unidades nuevas. Los archivos que
+          se escriban despues tambien se cifraran.
+      [2] Unidad completa: recomendado para unidades usadas, ya que el
+          espacio libre puede contener restos de archivos borrados.
+      [0] Cancelar sin modificar la unidad.
+
+    Elige un destino para la recuperacion si se solicita (seccion 5).
+    Si no se indica carpeta (ENTER), los codigos se muestran en
+    pantalla antes de cifrar para copiarlos o fotografiarlos y se
+    espera confirmacion: ENTER inicia el cifrado y N lo cancela.
+    Confirma con S. Escribe una sola vez la contrasena visible (minimo
+    8 caracteres). ENTER la acepta, R permite rectificar y N cancela.
+    Una contrasena vacia cancela. Los espacios se conservan. Si hay
+    carpeta, se guarda en el TXT y en el CSV al conocer su protector.
+
+    Tras pedir la contrasena, el script vuelve a comprobar la unidad
+    y lee los protectores actuales. Prepara o reutiliza la recuperacion
+    antes de cifrar y comprueba que los protectores guardados sigan
+    vigentes. Si han cambiado o el informe no se puede guardar, se
+    cancela la activacion. Pueden quedar el protector y el archivo
+    (o solo el protector si se cancela tras mostrarlo en pantalla).
+    La opcion [8] puede volver a mostrar la clave mientras Windows y
+    la unidad sean accesibles, pero no si Windows no arranca o el
+    disco queda bloqueado. Comprueba el progreso y la proteccion con
+    [1] antes de expulsar.
+
+    UNIDAD DE WINDOWS
+    -----------------
+    Consulta el TPM antes de confirmar. Si Get-Tpm y la consulta
+    alternativa por CIM fallan, muestra el motivo y cancela sin pedir
+    contrasena ni cambiar la unidad o la directiva.
+
+    Antes de activar BitLocker, tanto con TPM como sin el, el script
+    intenta guardar el informe en una carpeta fuera del disco fisico
+    de Windows. Si no se indica carpeta (ENTER), prepara o reutiliza
+    el protector de recuperacion, muestra la clave (y la contrasena si
+    no hay TPM) en pantalla, indica que [8] solo podra consultarla
+    mientras Windows funcione y espera confirmacion: ENTER inicia el
+    cifrado y N lo cancela. Justo antes de activar vuelve a comprobar
+    que la recuperacion guardada sigue vigente. Si el protector cambia
+    o si no se puede escribir el informe, no inicia el cifrado.
+    Pueden quedar el protector y el archivo (o solo el protector si se
+    cancela tras mostrarlo en pantalla) si falla un paso posterior.
 
     a) CON TPM detectado:
        - Avisa "TPM detectado" y NO pide contrasena.
-       - Ejecuta: manage-bde -on <unidad> -RecoveryPassword
-         Esto activa BitLocker protegiendo la unidad con el TPM y
-         crea un protector de clave de recuperacion numerica
-         (48 digitos, en 8 grupos de 6).
+       - Ejecuta: manage-bde -on <ID del volumen> -SkipHardwareTest
+         La recuperacion ya se creo y se guardo o mostro en pantalla
+         antes. No se pasa -RecoveryPassword para no generar otra
+         clave distinta.
+       - Se omite la prueba de hardware previa. La vista [1] reconoce
+         tambien reinicios pendientes de activaciones anteriores.
 
     b) SIN TPM detectado:
        - Avisa que no hay TPM y pide una contrasena de BitLocker
          (Pedir-ClaveUsuario): se escribe visible en pantalla a
          proposito, para que el tecnico la vea al crearla; debe
-         tener al menos 8 caracteres y hay que repetirla
-         confirmando que coincide. Si se deja vacia, se cancela
-         la activacion sin tocar nada.
-       - Comprueba que la unidad esta totalmente descifrada y sin
-         proteccion. Si existe un protector de contrasena, cancela
-         para no atribuirle una contrasena que no le corresponde.
+         tener al menos 8 caracteres. Se escribe una sola vez:
+         ENTER acepta, R rectifica y N cancela. Si se deja vacia
+         se cancela la activacion sin tocar nada.
        - Reutiliza una clave de recuperacion legible o agrega un
          protector con Add-BitLockerKeyProtector
-         -RecoveryPasswordProtector. Verifica la clave antes de cifrar.
+         -RecoveryPasswordProtector. Antes de cifrar guarda el
+         informe o muestra la clave y la contrasena en pantalla.
        - Para la unidad de Windows, habilita la politica local que
          permite BitLocker sin TPM (seccion 6).
        - Solicita el cifrado con Enable-BitLocker -PasswordProtector
-         -Password <clave>. La recuperacion se configura por separado
-         porque Enable-BitLocker no admite ambos modos juntos.
+         -Password <clave> -SkipHardwareTest. La recuperacion se
+         configura por separado porque Enable-BitLocker no admite
+         ambos modos juntos.
 
-    En ambos casos, tras activar llama a Guardar-Id-Clave, que
-    espera unos segundos a que BitLocker cree el protector de
-    recuperacion, obtiene su ID y su clave y los escribe en el
-    informe .txt (seccion 5). Tambien los muestra en pantalla junto
-    a la ruta del archivo generado.
-
-     Si falla el informe despues de activar, el script avisa. Revisa
-     el estado con [1] y custodia la clave consultandola con [9].
-     Si falla la activacion sin TPM, el protector de recuperacion y
-     los ajustes de directiva ya aplicados pueden permanecer.
+    Cuando Windows acepta la activacion sin TPM, el script anade al
+    informe un bloque con el ID del protector de contrasena y la
+    contrasena. Si falla esa escritura, la clave de recuperacion ya
+    estaba guardada fuera: revisa el estado con [1] y consulta [8].
+    Si no se guardo archivo, la contrasena solo se mostro en pantalla
+    antes de activar; [8] no puede recuperarla despues porque BitLocker
+    no la devuelve. Si falla la activacion, el protector de recuperacion
+    y los ajustes de directiva ya aplicados pueden permanecer.
 
 [3] Pausar cifrado o descifrado
     Pide confirmacion y ejecuta:  manage-bde -pause <unidad>
@@ -140,63 +242,117 @@ politica del equipo de forma permanente).
     pide confirmacion y ejecuta:  manage-bde -off <unidad>
     El descifrado de una unidad grande puede tardar; usa [1] para
     ver el progreso y [3]/[4] para pausarlo/reanudarlo.
-    Nota: esta opcion NO borra el informe .txt generado al cifrar
+    Nota: esta opcion NO borra los informes generados al cifrar
     ni deshace la politica de la seccion 6.
 
-[6] Suspender proteccion de BitLocker
-    Pide confirmacion y ejecuta Suspend-BitLocker con
-    -RebootCount 0. La proteccion queda suspendida de forma
-    indefinida (tambien tras reiniciar) hasta que se reactive con
-    la opcion [7]: el equipo arrancara sin pedir el protector
-    (TPM/contrasena). Es util para mantenimiento, pero mientras
-    este suspendido el disco NO esta realmente protegido.
+[6] Suspender proteccion
+    Pide confirmacion y ejecuta Suspend-BitLocker. Solo en la
+    unidad de Windows usa -RebootCount 0, para que siga suspendida
+    tras reiniciar. En datos se omite ese parametro. Usa [7] para
+    reactivar la proteccion tras el mantenimiento.
 
-[7] Reactivar proteccion de BitLocker
+[7] Reactivar proteccion
     Pide confirmacion y ejecuta Resume-BitLocker. Vuelve a exigir
     el protector configurado (TPM o contrasena) tras la suspension
     de la opcion [6].
 
-[8] Cambiar unidad de trabajo
-    Vuelve a mostrar la tabla de unidades y pide otra letra, igual
-    que al arrancar. El resto de opciones actuara sobre la nueva
-    unidad. No activa ni desactiva nada.
-
-[9] Mostrar ID y clave de recuperacion (exportar a .txt)
+[8] Ver o exportar la clave de recuperacion
     Muestra por pantalla, para la unidad seleccionada:
-       - Si hay TPM disponible, no lo hay o no se pudo determinar.
+      - Estado del TPM en la unidad de Windows. En datos no aplica.
       - Por cada protector de clave de recuperacion: su ID
         (KeyProtectorId) y su clave numerica de 48 digitos.
-      - Si existe protector de contrasena (equipos sin TPM):
-        su ID y la contrasena de usuario LEIDA DEL INFORME .txt,
-        porque BitLocker nunca devuelve la contrasena de usuario
-        (solo el ID del protector). Si el informe no existe o no
-        contiene una contrasena asociada al ID del protector actual,
-        avisa de que no consta en el informe.
-    Despues de mostrar los datos, permite exportarlos con confirmacion
-    al mismo informe BitLocker_<equipo>_<unidad>.txt que usa la opcion
-    [2], junto al .bat y al .ps1 en ps\. Si ya existe, anade un bloque
-    en texto plano al final.
+      - ID del protector de contrasena, si existe. BitLocker nunca
+        devuelve la contrasena de usuario. En Windows y datos se lee
+        del informe .txt si coincide el ID del protector actual. Si
+        no esta junto al script, permite indicar otra carpeta donde
+        buscar el informe.
+    Despues pregunta que hacer:
+      [1] Elegir una carpeta en otro disco, en un USB o en la red.
+      [2] Guardar junto al script. Dentro de la unidad protegida solo
+          se permite si ya esta completamente cifrada y desbloqueada;
+          esa copia no sirve si Windows no arranca.
+      [0] No guardar archivo y dejar los datos en pantalla para una
+          foto o anotacion. La pantalla no se cierra hasta pulsar
+          ENTER para volver al menu.
     Si no hay ningun protector, avisa de que hay que activar
     BitLocker primero con la opcion [2].
 
-[0] Salir del programa
-    Termina el script. No cambia el estado de ninguna unidad.
+[9] Cambiar unidad de trabajo
+    Vuelve a mostrar la tabla de unidades y pide otra letra, igual
+    que al arrancar. El resto de opciones actuara sobre la nueva
+    unidad. Conserva el nombre empresarial, incluso si se dejo vacio.
 
-5. EL INFORME .txt GENERADO AL CIFRAR
+[0] Salir del programa
+    Cierra la herramienta. Una conversion ya iniciada continua en
+    Windows. Al abrir de nuevo, [1] muestra el estado actual.
+
+5. INFORMES TXT Y CSV PARA EXCEL
 --------------------------------------------------------------------
-Al activar BitLocker (opcion [2]) se crea o se ANADEN datos al
-archivo, en la misma carpeta que bitlocker.ps1:
+Las opciones [2] y [8] crean o anaden datos a los informes. La carpeta
+del script se usa por defecto solo si esta fuera del disco fisico
+protegido. Si no lo esta, se pide una carpeta existente en otro disco
+o USB o en un servidor remoto, por ejemplo \\servidor\Soporte\Claves.
+No se aceptan como destino de red recursos del propio equipo.
 
     BitLocker_<nombre-del-equipo>_<letra>.txt
-    Ejemplo:  BitLocker_PC01_C.txt
+    BitLocker_<nombre-del-equipo>_<letra>.csv
+    Ejemplo:  BitLocker_PC01_C.txt y BitLocker_PC01_C.csv
 
-Cada activacion anade un bloque como este (historico: no borra los
-anteriores, solo los anade al final):
+El campo Equipo conserva el nombre de Windows. El nombre asignado por
+la empresa se incluye en el TXT y en la columna NombreEquipoEmpresa
+del CSV para Excel. Si se omite, no aparece la linea en el TXT y la
+celda queda vacia. Tambien se incluyen fabricante, modelo y numero
+de serie del equipo. No es el numero de serie del pendrive.
+
+El TXT anade bloques. En el CSV se evita repetir registros al volver
+a exportar los mismos datos, incluso al usar [8] despues de [2].
+Se conservan los anteriores si cambia la recuperacion o se aporta
+informacion nueva como la contrasena o el nombre empresarial. Si la
+cabecera antigua tiene otras columnas, se conserva ese archivo y se
+usa el sufijo _v2.csv o _v3.csv. El resumen muestra la ruta utilizada
+y cuantas filas se anadieron o ya estaban registradas.
+
+El CSV usa UTF-8 y separador ";". En Excel: Datos > Desde texto/CSV.
+Importa como Texto los identificadores, las contrasenas y el numero
+de serie para conservar los ceros iniciales. Los campos que parecen
+formulas llevan un apostrofo de proteccion. El TXT conserva el valor
+literal.
+
+Cada escritura se comprueba leyendo de nuevo lo anadido. Si falla el
+TXT de recuperacion antes de activar (p. ej. en una carpeta de solo
+lectura), [2] pide otro destino. ENTER en ese momento cancela el
+cifrado. Si el CSV esta abierto en Excel o falla su verificacion:
+    [R] Cerrar Excel y reintentar solo el CSV.
+    [C] Indicar otra carpeta para el CSV.
+    [M] Mantener solo el TXT.
+Ninguna de estas respuestas vuelve a solicitar el cifrado.
+
+Se descartan el propio volumen protegido y las otras particiones de su
+mismo disco fisico. Ejemplo: al cifrar E: desde E:\Herramienta, indicar
+C:\Custodia si existe. Si solo existe C: y el script esta en C:, hay que
+conectar un USB, usar otro disco o la red. Si se pulsa ENTER sin indicar
+carpeta en [2], no se crea archivo: el ID y la clave de recuperacion
+(y la contrasena cuando corresponda) se muestran en pantalla para
+copiarlos o fotografiarlos, se indica que [8] solo podra volver a
+mostrar la clave mientras Windows y la unidad sean accesibles, y se
+espera confirmacion (ENTER inicia el cifrado; N cancela). Si se cancela
+tras crear el protector, este se conserva para un proximo intento.
+En la opcion [8], si la unidad ya esta completamente cifrada y
+desbloqueada, se permite guardar una copia adicional dentro de ella con
+la opcion [2]; no sirve para recuperar el equipo si esa unidad queda
+bloqueada.
+
+Ejemplo de bloques de Windows sin TPM (la recuperacion se escribe antes
+de cifrar y la contrasena se anade despues en otro bloque):
 
     ========================================
     BitLocker - Clave de recuperacion
     Fecha: 2026-12-18 12:17:29
     Equipo: PC01
+    Nombre asignado por la empresa: Recepcion 03
+    Fabricante: Fabricante de ejemplo
+    Modelo: Portatil 15
+    Numero de serie: 001234
     Unidad: C:
     TPM disponible: No
     Tipo de proteccion: Contrasena (sin TPM)
@@ -212,12 +368,15 @@ anteriores, solo los anade al final):
       (p. ej. cambio de hardware o arranque con otro protector).
       Se obtiene con Get-BitLockerVolume; si ese cmdlet falla, el
       script lo intenta leyendo manage-bde -protectors -get.
-    - "ID del protector de contrasena" + "Contrasena de usuario":
-      solo aparece en equipos sin TPM. Es la contrasena que el
-      usuario escribio al activar y que el script guardo, porque
-      BitLocker ya no la muestra despues.
+    - "Contrasena de usuario": se registra en datos, USB y Windows
+      sin TPM. Al exportar con [8] solo se incluye si existe un
+      informe TXT accesible que coincida con el protector actual.
     - "TPM disponible" / "Tipo de proteccion": deja constancia de
-      como se protegio la unidad en ese equipo.
+      la proteccion solicitada. Para datos, y para la recuperacion de
+      Windows, el informe se escribe antes de iniciar el cifrado y no
+      acredita que se haya completado. Si hay contrasena se anade
+      despues un segundo bloque con el ID del protector de contrasena
+      y la contrasena, una vez aceptada la activacion.
 
 6. POLITICA LOCAL "BITLOCKER SIN TPM" (UNIDAD DEL SISTEMA)
 --------------------------------------------------------------------
@@ -236,42 +395,51 @@ lugar de TPM. En equipos CON TPM el script no toca el registro.
 
 7. SEGURIDAD (MUY IMPORTANTE)
 --------------------------------------------------------------------
-  - El informe .txt guarda la clave de recuperacion (y, sin TPM, la
-    contrasena) EN TEXTO PLANO. Quien tenga ese archivo tiene acceso
-    al disco. Guardalo fuera de la carpeta compartida del equipo,
-    idealmente en un lugar seguro (gestor de contrasenas, sobre
-    sellado, AD/Azure AD si la organizacion lo usa) y valora borrar
-    el .txt de la carpeta del script una vez custodiado.
+  - Los archivos TXT y CSV guardan la clave de recuperacion y, cuando
+    se conoce, la contrasena EN TEXTO PLANO. Guardalos fuera del
+    disco protegido y restringe el acceso a la carpeta de destino.
+    No publiques estos archivos en GitHub.
   - La clave de recuperacion de 48 digitos es la unica salida si se
     pierde la contrasena o falla el arranque: sin ella (y sin la
     contrasena en equipos sin TPM) los datos del disco se pierden.
-  - La opcion [9] muestra las claves en pantalla: cuidado con
-    miradas/prisas en salas compartidas.
+  - La opcion [8] muestra las claves en pantalla: cuidado con
+    miradas/prisas en salas compartidas. Si se hace una foto, debe
+    guardarse en un lugar seguro y no subirse a servicios publicos ni
+    a GitHub.
+  - Si no se guarda informe durante [2], la clave solo queda en
+    pantalla o en la copia o foto que se haga. La opcion [8] puede
+    volver a leerla mientras Windows y la unidad funcionen, pero no
+    si Windows no arranca o el disco queda bloqueado. Sin el TXT,
+    [8] tampoco puede recuperar la contrasena del usuario.
+  - Guardar una copia del informe dentro de una unidad ya cifrada
+    solo sirve mientras esa unidad se pueda desbloquear. Si Windows no
+    arranca o el USB esta bloqueado, la clave queda inaccesible.
   - La opcion [6] deja el disco sin proteccion hasta reactivarla
     con [7]: no olvidar reactivarla.
   - Descifrar con [5] deja la unidad legible sin clave al terminar.
 
 8. NOTAS Y LIMITACIONES
 --------------------------------------------------------------------
-   - La deteccion comprueba si el TPM es visible para Windows
-     (Get-Tpm.TpmPresent, con respaldo CIM Win32_Tpm). Un TPM
-     deshabilitado en BIOS/UEFI puede no ser visible. Solo se pide
-     contrasena si la consulta confirma que no hay TPM visible.
-  - En equipos sin TPM la contrasena la elige el tecnico/usuario en
+  - Para la unidad de Windows se comprueba si el TPM es visible
+    (Get-Tpm.TpmPresent, con respaldo CIM Win32_Tpm). Un TPM
+    deshabilitado en BIOS/UEFI puede no ser visible.
+  - En datos y en Windows sin TPM la contrasena se elige en
     el momento de cifrar (minimo 8 caracteres); BitLocker puede
     rechazar contrasenas que no cumplan la complejidad del equipo,
     en cuyo caso el script muestra el error devuelto.
-  - Si BitLocker se activa por otra via (no con la opcion [2]),
-    la contrasena de usuario no quedara en el informe y la opcion
-    [9] solo podra mostrar su ID; la clave de recuperacion si se
-    lee siempre del sistema.
-  - Guardar-Id-Clave reintenta durante unos 10 segundos por si el
-    protector tarda en crearse; si aun asi no hay clave de
-    recuperacion y no hubo contrasena de usuario, avisa y sugiere
-    revisar con:  manage-bde -protectors -get <unidad>
-   - Los informes se anaden (append): si se re-cifra una unidad, el
-     .txt acumula bloques con su fecha. La opcion [9] muestra la
-     ultima contrasena del informe que coincide con el ID actual.
+  - En datos y Windows sin TPM, el bloque con la contrasena se anade
+    al informe despues de que Windows acepte la activacion. Si no se
+    guardo archivo, la contrasena solo se mostro en pantalla antes de
+    activar y [8] no podra recuperarla despues. Si no se puede
+    identificar el protector de contrasena, la recuperacion ya
+    guardada sigue siendo valida y el menu muestra un aviso. Si
+    BitLocker se activa por otra via (no con la opcion [2]), la
+    contrasena de usuario no quedara en el informe y la opcion [8]
+    solo podra mostrar su ID; la clave de recuperacion si se lee
+    siempre del sistema.
+  - Distintos USB que usen la misma letra en el mismo equipo pueden
+    compartir archivo. Comprueba el
+    ID del protector de recuperacion para identificar la clave.
   - El script ejecuta los comandos incluidos en Windows
     (manage-bde.exe, cmdlets BitLocker/Tpm) y no necesita internet
     ni instalacion adicional.
@@ -279,14 +447,20 @@ lugar de TPM. En equipos CON TPM el script no toca el registro.
 9. RESUMEN RAPIDO DE USO
 --------------------------------------------------------------------
   1. Doble clic en Ejecutar-BitLocker-Admin.bat (aceptar UAC).
-  2. Elegir la unidad (normalmente C:).
+  2. Indicar el nombre empresarial si se desea y elegir la unidad.
   3. [1] para ver el estado si no se conoce.
-  4. [2] para cifrar: confirmar con S. Si no hay TPM, escribir y
-     repetir la contrasena. Apuntar/guardar el .txt generado:
-     BitLocker_<equipo>_<unidad>.txt junto a bitlocker.ps1.
+  4. [2] para cifrar: en datos, elegir alcance y destino del informe
+     si se solicita. Confirmar con S. En datos o Windows sin TPM,
+     escribir la contrasena y revisarla. Guarda los informes fuera
+     del disco protegido o pulsa ENTER para ver los codigos en pantalla,
+     copiarlos o fotografiarlos y confirmar con ENTER antes de iniciar
+     el cifrado (N cancela).
   5. [1] para comprobar que el cifrado avanza.
-  6. [9] cuando haya que consultar el ID o la clave despues.
-  7. [0] para salir.
+  6. [8] cuando haya que consultar el ID, la clave o la contrasena
+     despues. Permite guardar en otra unidad, guardar junto al script
+     si ya esta cifrada o dejar los datos para una foto.
+  7. [9] para cambiar la unidad de trabajo.
+  8. [0] para salir.
 
 10. LICENCIA
 --------------------------------------------------------------------
@@ -296,7 +470,7 @@ lugar de TPM. En equipos CON TPM el script no toca el registro.
   y el texto de la licencia. Se entrega sin garantia.
 
 ====================================================================
-  Sin este informe (o copia segura de sus claves) guardado,
-  perder la contrasena y la clave de recuperacion significa
-  perder el acceso a los datos cifrados.
+  Sin este informe (o copia segura de sus claves, aunque sea una foto
+  o anotacion) guardado, perder la contrasena y la clave de
+  recuperacion significa perder el acceso a los datos cifrados.
 ====================================================================

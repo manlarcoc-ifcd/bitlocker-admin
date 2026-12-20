@@ -1,5 +1,9 @@
 # Informes generados: contienen secretos de BitLocker
 [Bb][Ii][Tt][Ll][Oo][Cc][Kk][Ee][Rr]_*.txt
+[Bb][Ii][Tt][Ll][Oo][Cc][Kk][Ee][Rr]_*.csv
+
+# Historial local de operaciones por equipo y letra de unidad
+[Bb][Ii][Tt][Ll][Oo][Cc][Kk][Ee][Rr]_*.log
 
 # Versión alternativa conservada solo en local
 /c++/

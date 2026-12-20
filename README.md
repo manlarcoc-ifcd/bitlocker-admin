@@ -2,32 +2,114 @@
 
 Menú de consola en PowerShell para técnicos de soporte que administran BitLocker en equipos Windows. Reúne las operaciones habituales de `manage-bde` y los cmdlets de BitLocker sin tener que recordar su sintaxis. El código y el lanzador están en [`ps/`](ps/).
 
+[Resumen de cambios](CAMBIOS.md) · [Manual del técnico](readme.txt) · [Uso desde un pendrive o la red](#pendrive-y-unidad-de-red)
+
 ## Uso rápido
 
 1. En un equipo con Windows Pro, Enterprise o Education y el módulo BitLocker de Windows PowerShell 5.1, abre [`ps/Ejecutar-BitLocker-Admin.bat`](ps/Ejecutar-BitLocker-Admin.bat) y acepta la solicitud de elevación.
-2. Selecciona la unidad. Usa **[1] Comprobar estado** para consultar el porcentaje de cifrado y el estado de protección.
-3. El menú también permite activar o quitar el cifrado, pausar o reanudar una conversión y suspender o reactivar la protección. Suspender con **[6]** deja la protección suspendida hasta reactivarla con **[7]**.
-4. Usa **[9]** para consultar los protectores y la clave de recuperación de la unidad. Si confirmas la exportación, se crea `ps/BitLocker_<equipo>_<unidad>.txt`, junto al `.bat` y al `.ps1`, o se añade un bloque al archivo existente.
+2. Bajo la lista de unidades, escribe el **nombre que la empresa asignó al equipo** o pulsa **Enter** para omitirlo. Se pregunta una sola vez por sesión, aunque cambies de unidad. Selecciona la letra y pulsa **[1] Ver estado y progreso en directo**. Pulsa **cualquier tecla** para volver al menú.
+3. Usa **[2]** para activar BitLocker. El script distingue la unidad de Windows de los discos de datos, incluidos los USB. La unidad debe estar desbloqueada, totalmente descifrada y sin protección activa.
+4. Usa **[8]** para consultar los protectores, la clave de recuperación y la contraseña si consta en un informe accesible. Puedes exportar a TXT y CSV o dejar los datos en pantalla.
+5. Usa **[9]** para cambiar la unidad de trabajo o **[0]** para salir.
+
+La pantalla inicial muestra el nombre de Windows, **fabricante, modelo y número de serie del equipo**, la edición, la versión y la compilación de Windows, el estado del TPM y el origen del programa (disco local, USB o red). Los datos de hardware se consultan una vez por sesión. Si la BIOS no proporciona un valor útil, aparece `No disponible`. En Windows Home, si faltan herramientas de BitLocker o si no se puede obtener ninguna unidad, se explica el motivo y se espera una tecla para salir. La ausencia de TPM no bloquea la selección.
+
+El menú agrupa las opciones por función. Cada opción abre una pantalla limpia con el nombre de la operación y la unidad de trabajo.
+
+El script conserva el identificador de la unidad elegida. Si Windows reasigna su letra, la operación se cancela y se puede elegir la unidad de nuevo con **[9]**. El lanzador admite carpetas con espacios o apóstrofos y solicita elevación solo si hace falta.
+
+Antes de cifrar cualquier unidad se prepara el protector de recuperación. El script guarda y vuelve a leer el TXT en **otro disco físico o un servidor remoto**. Si pide carpeta y pulsas **Enter**, muestra el ID, la clave y la contraseña cuando corresponda. Cópialos antes de confirmar con **Enter**. Con **N** se cancela el cifrado.
+
+Suspender con **[6]** deja la protección suspendida hasta reactivarla con **[7]**. El contador de reinicios se utiliza solo en la unidad de Windows.
 
 Consulta [`readme.txt`](readme.txt) para el detalle de las opciones del menú.
 
-## Cifrado sin TPM
+## Estado en directo y resultado de la intervención
 
-La opción **[2]** con contraseña está **verificada con mocks**. El cifrado, el arranque y la recuperación en un equipo sin TPM quedan pendientes de validación real.
+La opción **[1]** muestra el estado de protección, los detalles de `manage-bde -status` y una barra que indica qué parte de la unidad está cifrada. Durante el descifrado, la barra disminuye hasta el 0 %. Si Windows ha activado BitLocker con TPM y espera un reinicio para la prueba de hardware, la barra muestra **Cifrado pendiente de reinicio** y un aviso; hasta ese reinicio la unidad sigue descifrada, al 0 % y con la protección desactivada.
 
-La activación distingue **TPM presente**, **TPM ausente** y **estado indeterminado**. Primero consulta `Get-Tpm` y, si falla o no devuelve un valor válido, consulta `Win32_Tpm` por CIM. Si las dos consultas fallan, la opción **[2]** muestra los errores y se detiene antes de pedir una contraseña, modificar la directiva o cifrar. La opción **[9]** sigue permitiendo consultar y exportar los protectores disponibles, indicando que el estado del TPM no se pudo determinar.
+```text
+[#######-------------] Cifrado en curso (35 % cifrado)
+10:01:30 | Pulse cualquier tecla para volver al menu.
+```
+
+Las opciones **[2]**, **[4]** y **[5]** abren automáticamente la vista en directo tras aceptar Windows la operación. El resumen permanece al refrescar la pantalla. Por ejemplo:
+
+```text
+RESULTADO DE LA OPERACION | PC01 (Recepcion 03) | C:
+[OK] TXT de recuperacion verificado: E:\Kit\BitLocker_PC01_C.txt
+[OK] Protectores de recuperacion verificados: 1
+[OK] Windows acepto la solicitud de cifrado.
+[OK] CSV verificado: E:\Kit\BitLocker_PC01_C.csv | Nuevas: 1, ya registradas: 0
+Cifrado en curso (35 % cifrado) | Proteccion: Activa
+```
+
+El resumen distingue la aceptación de la solicitud, el progreso, la protección y la escritura de cada archivo. Un 100 % redondeado no confirma por sí solo el fin del cifrado. Si no se puede leer el progreso, se indica y se muestra el detalle de `manage-bde`. Pulsa cualquier tecla para volver al menú; BitLocker continúa trabajando.
+
+## Pendrives, discos externos y unidades de datos
+
+En **[2]**, comprueba la letra, el tipo de unidad y la capacidad antes de elegir el alcance. Los discos de datos usan **contraseña y clave de recuperación**, incluso en equipos con TPM. Los pendrives extraíbles usan BitLocker To Go. Algunos discos USB se presentan como fijos: el script también consulta el tipo de conexión.
+
+| Opción del submenú | Cuándo usarla |
+| --- | --- |
+| **[1] Solo espacio utilizado** | Unidad nueva que nunca ha contenido datos sensibles. Los datos nuevos se cifran al escribirlos. |
+| **[2] Unidad completa** | Unidad reutilizada. También cifra el espacio libre, donde podrían quedar restos de archivos borrados. |
+| **[0] Cancelar** | Volver al menú sin modificar la unidad. |
+
+En datos, USB y Windows sin TPM, escribe la **contraseña visible una sola vez** (mínimo ocho caracteres). Revisa el texto y pulsa **Enter** para aceptarlo, **R** para rectificar o **N** para cancelar. Dejar vacía la contraseña también cancela. Se respetan los espacios. Si se eligió carpeta, se añade la contraseña a los informes tras identificar su protector.
+
+Después de pedir la contraseña, el script comprueba la identidad de la unidad y vuelve a leer sus protectores. Prepara o reutiliza el de recuperación y guarda su ID y su clave de 48 dígitos **antes** de solicitar el cifrado. Si no indicas carpeta, los muestra en pantalla y espera confirmación (**Enter** para iniciar, **N** para cancelar). Justo antes de activar BitLocker verifica que los protectores guardados siguen vigentes. Si han cambiado, si no puede verificarlos o si no se puede escribir el informe, no inicia el cifrado. Un fallo posterior puede dejar un protector y un informe ya creados. Comprueba el resultado con **[1]** antes de desconectar la unidad.
+
+## Unidad de Windows y TPM
+
+Las rutas de activación con y sin TPM están **verificadas con mocks**. El cifrado real, el arranque y la recuperación quedan pendientes de validación con dispositivos o VM de pruebas.
+
+Solo la unidad de Windows utiliza el TPM. Si está presente, **[2]** solicita el cifrado con recuperación sin pedir contraseña. Si `Get-Tpm` falla o no devuelve un valor válido, se consulta `Win32_Tpm` por CIM. Si las dos consultas fallan, **[2]** muestra los errores y cancela la activación. La opción **[8]** sigue permitiendo consultar y exportar los protectores disponibles.
+
+Antes de activar BitLocker en `C:`, tanto con TPM como sin él, el script intenta guardar el informe en una carpeta fuera del disco físico de Windows. Si no indicas carpeta, prepara o reutiliza el protector de recuperación, muestra la clave (y la contraseña si no hay TPM) en pantalla, indica que **[8]** solo podrá consultarla mientras Windows funcione y espera a que pulses **Enter** para iniciar o **N** para cancelar. Justo antes de activar vuelve a comprobar que la recuperación sigue vigente. Si el protector cambia o si no se puede escribir el informe, no se inicia el cifrado. Un fallo posterior o una cancelación tras mostrar la clave pueden dejar el protector (y el informe, si se llegó a escribir) ya creados.
+
+Si Windows confirma la ausencia de TPM:
 
 1. Si se cancela al pedir la contraseña, la herramienta no hace cambios. Para continuar, la unidad debe estar totalmente descifrada, sin protección activa y sin un protector de contraseña previo.
-2. Se reutiliza un protector de recuperación existente si se puede leer su clave. Si hace falta crear uno, se usa `Add-BitLockerKeyProtector -RecoveryPasswordProtector` y se comprueba que la clave se puede leer antes de habilitar el cifrado.
+2. Se reutiliza un protector de recuperación existente si se puede leer su clave. Si hace falta crear uno, se usa `Add-BitLockerKeyProtector -RecoveryPasswordProtector` y se comprueba que la clave se puede leer antes de continuar.
 3. Solo para la unidad del sistema, el script fija `EnableBDEWithNoTPM` y `UseAdvancedStartup` a `1` bajo `HKLM\SOFTWARE\Policies\Microsoft\FVE`. En una unidad de datos no cambia esta directiva de arranque. La [directiva de Windows](https://learn.microsoft.com/windows/security/operating-system-security/data-protection/bitlocker/configure?tabs=os#require-additional-authentication-at-startup) determina qué protectores acepta el equipo.
-4. Se llama a `Enable-BitLocker` solo con `-PasswordProtector` y la contraseña. `-RecoveryPasswordProtector` pertenece a [otro conjunto de parámetros](https://learn.microsoft.com/powershell/module/bitlocker/enable-bitlocker); combinarlos en una sola llamada causaba un error.
-5. Si Windows acepta la activación, el script intenta generar el informe. Si falla la escritura, el menú avisa de que la activación ya fue aceptada: comprueba el estado con **[1]** y custodia la clave consultándola con **[9]** antes de reiniciar.
+4. Se llama a `Enable-BitLocker` con `-PasswordProtector`, la contraseña y `-SkipHardwareTest`. `-RecoveryPasswordProtector` pertenece a [otro conjunto de parámetros](https://learn.microsoft.com/powershell/module/bitlocker/enable-bitlocker).
+5. Cuando Windows acepta la activación, se añade al informe un bloque con el ID del protector de contraseña y la contraseña. Si falla esa escritura, la clave de recuperación ya estaba guardada fuera: el menú avisa, comprueba el estado con **[1]** y permite consultar la recuperación con **[8]**. Si no se guardó archivo, la contraseña se mostró en pantalla antes de activar; **[8]** no puede recuperarla después porque BitLocker no la devuelve.
+
+Con TPM se solicita la activación con `manage-bde -on <id> -SkipHardwareTest` sin `-RecoveryPassword`, porque el protector de recuperación ya se comprobó. En ambas rutas de Windows se omite la prueba de hardware previa. La opción **[1]** reconoce también un reinicio pendiente de una activación anterior.
 
 Si la activación falla después de preparar la recuperación o aplicar la directiva, esos cambios pueden quedar aplicados. El script conserva el protector de recuperación para poder reutilizarlo. Si tras un fallo aparece un protector de contraseña previo, revisa el estado antes de reintentar: el script no lo sustituye ni asocia al informe una contraseña nueva que Windows no haya aplicado.
 
-### Custodia de claves
+## Informes y custodia de claves
 
-El script puede mostrar secretos en pantalla y guardarlos en texto plano. Las opciones **[2]** y **[9]** escriben en el mismo informe por equipo y unidad, en `ps/`. Al exportar con **[9]**, solo se incluye la contraseña de desbloqueo si un bloque anterior la identifica con el protector actual. Git excluye los informes por nombre. Guarda las claves en el sistema de custodia aprobado por tu organización; el script no hace copias automáticas en Active Directory ni Microsoft Entra ID.
+Las opciones **[2]** y **[8]** generan `BitLocker_<equipo>_<letra>.txt` y `BitLocker_<equipo>_<letra>.csv`. El campo `Equipo` conserva el nombre de Windows. El nombre asignado por la empresa (por ejemplo, `Recepción 03`) se guarda en `NombreEquipoEmpresa`. Si pulsaste **Enter**, se omite la línea del TXT y la celda queda vacía. Ambos archivos incluyen fabricante, modelo y número de serie del equipo, también al trabajar con un USB.
+
+### Pendrive y unidad de red
+
+**¿Qué equipo se cifra si abro el programa desde la red?** BitLocker actúa sobre la unidad que selecciones y confirmes en el equipo donde se ejecuta PowerShell. En la pantalla inicial, `Equipo` identifica ese ordenador y `Ejecucion` indica dónde está guardado el programa.
+
+Por ejemplo, si desde `PC01` abres `\\SERVIDOR\BitLocker\Ejecutar-BitLocker-Admin.bat` y eliges `C:`, **[2]** actúa sobre `C:` de `PC01`. El servidor aloja el programa y puede recibir los informes de `PC01`. Si abres el lanzador dentro de una sesión de Escritorio remoto, se administran las unidades del equipo de esa sesión.
+
+Lleva el `.bat` y el `.ps1` juntos. En **[2]** se propone automáticamente su carpeta si está en otro disco físico (incluido un pendrive) o en un servidor remoto. El destino aparece antes de confirmar. Si el script está en el disco que vas a cifrar, elige una carpeta existente como `E:\Custodia` o `\\servidor\Soporte\Claves`. Se rechazan otras particiones del mismo disco y recursos de red identificados como locales.
+
+Al arrancar desde una letra de red, el lanzador resuelve su ruta UNC antes de solicitar elevación. Si una letra de red no aparece después de elevar, indica directamente `\\servidor\recurso\carpeta`. La cuenta elevada necesita acceso al programa y permisos de lectura y escritura para verificar los informes. Si la carpeta es de solo lectura o falla la verificación del TXT de recuperación, **[2]** permite elegir otro destino. En ese momento **Enter** cancela la activación.
+
+La opción **[8]** muestra el ID y la clave de recuperación de cada protector. También muestra la contraseña si encuentra un TXT accesible cuyo ID coincida con el protector actual; si no está junto al script, permite indicar otra carpeta. BitLocker no devuelve esta contraseña. Después pregunta qué hacer:
+
+- **[1] Elegir una carpeta** en otro disco, USB o red.
+- **[2] Guardar junto al script**. Solo se permite dentro de la unidad protegida si ya está **completamente cifrada y desbloqueada**. Esa copia sirve mientras Windows arranque, pero no para recuperar el equipo si la unidad queda bloqueada.
+- **[0] No guardar archivo** y dejar los datos en pantalla para una foto o anotación.
+
+Cuando no se guarda archivo durante **[2]**, **[8]** puede volver a mostrar la clave de recuperación mientras Windows funcione y la unidad esté accesible. Si no existe un TXT que contenga la contraseña, **[8]** no puede recuperarla.
+
+**Los dos archivos contienen claves y, cuando se conoce, la contraseña en texto plano.** Usa un destino de acceso restringido fuera del disco protegido. Git excluye los informes por nombre. No subas los informes ni fotos de las claves a GitHub. El script no hace copias automáticas en Active Directory ni Microsoft Entra ID.
+
+### CSV para Excel
+
+- El TXT añade bloques por intervención. El CSV usa UTF-8 y separador `;`. En Excel usa **Datos → Desde texto/CSV** e importa como **Texto** los identificadores, las contraseñas y el número de serie para conservar los ceros iniciales. Los campos que podrían interpretarse como fórmulas llevan un apóstrofo de protección en el CSV; el TXT conserva el valor literal.
+- Repetir una exportación con los mismos datos, incluso desde **[8]** después de **[2]**, no duplica filas. Se conserva la fila anterior cuando cambia la clave, el protector o se aporta información nueva como la contraseña o el nombre empresarial.
+- Si un CSV anterior tiene otras columnas, se conserva y se usa `_v2.csv` o `_v3.csv`. El resumen indica la ruta efectiva y el número de filas nuevas y ya registradas.
+- La herramienta bloquea el archivo durante la comprobación y escritura, y vuelve a leer lo añadido. Si Excel tiene el CSV bloqueado, ciérralo y pulsa **R** para reintentar, **C** para cambiar solo la carpeta del CSV o **M** para mantener solo el TXT. Estas opciones no repiten el cifrado.
 
 ## Pruebas automatizadas
 
@@ -37,11 +119,19 @@ Desde la raíz, ejecuta:
 powershell.exe -NoProfile -File .\tests\SinTPM.Tests.ps1
 ```
 
-La prueba llama directamente a las funciones de las opciones **[2]** y **[9]**, sin abrir el menú ni depender de su estructura. Sustituye la detección de TPM, la entrada de contraseña, el registro, los cmdlets de BitLocker, `manage-bde` y la lectura y escritura de informes. No requiere permisos de administrador, Pester ni un equipo sin TPM; no cifra unidades ni escribe informes. Para **[2]**, comprueba la cancelación, el orden de las operaciones, el reintento y el manejo de errores. Para **[9]**, verifica que se consulta el volumen una sola vez y que se recurre a `manage-bde` si falla la consulta o falta la clave. También comprueba la confirmación, la ubicación del informe y que solo se incluya la contraseña asociada al protector actual.
+Las pruebas simulan la consola, el TPM, el almacenamiento, el registro, BitLocker y `manage-bde`. No requieren permisos de administrador, Pester ni un USB conectado. Cubren ambos modos de cifrado, sustitución de la unidad, cambios del protector, destino externo o visualización en pantalla, suspensión y reactivación, consulta de recuperación con `manage-bde` y progreso pendiente de reinicio.
 
-### Prueba real pendiente
+Las pruebas de arranque comprueban la salida en Home, la falta de herramientas, los errores al listar unidades y la selección con un TPM ausente o indeterminado.
 
-En una VM de Windows de pruebas sin TPM virtual, toma una instantánea y confirma que `Get-Tpm` indica `TpmPresent = False`. Ejecuta **[2]** sobre `C:` y custodia la clave de recuperación fuera de la VM antes de reiniciar. Comprueba que:
+Los informes se escriben y leen en memoria con datos ficticios. Se prueban las rutas USB y de red, los datos de hardware, la rectificación de la contraseña, la detección de duplicados, los formatos anteriores, los reintentos, los fallos de verificación y los resúmenes sin claves.
+
+### Pruebas reales pendientes
+
+**Red y Excel:** en un entorno de prueba, comprueba el arranque desde una unidad asignada con UAC y una ruta UNC. Exporta dos veces la misma recuperación con **[8]** y comprueba que solo hay una fila por protector. Abre el CSV en Excel y comprueba el reintento tras cerrarlo.
+
+**USB:** utiliza un pendrive de prueba con archivos prescindibles. Comprueba que **[2]** pide otro destino si ejecutas el script desde el pendrive y que, si pulsas **Enter**, muestra la clave en pantalla y espera confirmación. Guarda la recuperación fuera del USB, espera a que **[1]** indique cifrado terminado y protección activa y expúlsalo de forma segura. Conéctalo a otro Windows compatible y comprueba el desbloqueo con contraseña y, por separado, con la clave de recuperación. Comprueba que los archivos se pueden leer.
+
+**Windows sin TPM:** en una VM de pruebas sin TPM virtual, toma una instantánea y confirma que `Get-Tpm` indica `TpmPresent = False`. Conecta un USB o añade un segundo disco y ejecuta **[2]** sobre `C:`; si solo existe `C:`, comprueba que pide otro destino, que al pulsar **Enter** muestra la clave y la contraseña en pantalla y espera confirmación (con **N** se cancela sin cifrar). Custodia la clave de recuperación fuera de la VM antes de reiniciar. Comprueba que:
 
 1. Windows acepta la contraseña en el arranque y la protección figura activa en **[1]**.
 2. La unidad tiene los protectores de contraseña y recuperación.
