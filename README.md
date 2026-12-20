@@ -2,6 +2,8 @@
 
 Menú de consola en PowerShell para técnicos de soporte que administran BitLocker en equipos Windows. Reúne las operaciones habituales de `manage-bde` y los cmdlets de BitLocker sin tener que recordar su sintaxis. El código y el lanzador están en [`ps/`](ps/).
 
+**Manual de usuario:** [Leer en línea](MANUAL_DE_USUARIO.md) · [Abrir PDF para imprimir](MANUAL_DE_USUARIO.pdf)
+
 [Resumen de cambios](CAMBIOS.md) · [Manual del técnico](readme.txt) · [Uso desde un pendrive o la red](#pendrive-y-unidad-de-red)
 
 ## Uso rápido
