@@ -30,4 +30,5 @@ Cambios desde la [publicación inicial](https://github.com/manlarcoc-ifcd/bitloc
 
 ### Validación
 
-La [batería de pruebas](tests/SinTPM.Tests.ps1) incluye 97 casos automatizados en Windows PowerShell 5.1 con datos ficticios. El [README](README.md#pruebas-reales-pendientes) detalla las comprobaciones pendientes con equipos y dispositivos de prueba, una carpeta de red y Excel.
+- La [batería de pruebas](tests/SinTPM.Tests.ps1) incluye 97 casos automatizados en Windows PowerShell 5.1 con datos ficticios.
+- En las [pruebas en dispositivos reales](README.md#pruebas-en-dispositivos-reales), tanto en una unidad USB como en `C:` con TPM, el cifrado avanzó hasta aproximadamente el 2 %. A continuación se pausó y se descifró cada unidad. Quedan pendientes el cifrado completo, el desbloqueo y la recuperación con la clave de 48 dígitos.

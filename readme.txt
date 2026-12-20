@@ -10,9 +10,16 @@ BitLocker desde un menu de texto, sin tener que recordar los comandos
 de manage-bde.
 
 Esta pensada para tecnicos que administran la unidad de Windows,
-discos secundarios, pendrives y discos externos. Las rutas de datos
-y de Windows (con y sin TPM) se han probado con simulaciones. Consulta
-README.md para las pruebas reproducibles y las pruebas reales pendientes.
+discos secundarios, pendrives y discos externos.
+
+Ademas de las 97 pruebas automatizadas, se probo el cifrado en dos
+unidades reales: un USB y C: de Windows con TPM. En ambas se
+inicio el cifrado [2], se pauso [3] al llegar aproximadamente al
+2 % y despues se descifro la unidad [5]. Quedan pendientes el
+cifrado completo, el desbloqueo y la recuperacion con la clave de
+48 digitos. La activacion de Windows sin TPM se ha probado mediante
+simulaciones. Consulta README.md para mas detalles.
+
 El script:
 
   - En Windows, usa TPM si esta presente o contrasena si esta ausente.

@@ -4,7 +4,7 @@ Menú de consola en PowerShell para técnicos de soporte que administran BitLock
 
 **Manual de usuario:** [Leer en línea](MANUAL_DE_USUARIO.md) · [Abrir PDF para imprimir](MANUAL_DE_USUARIO.pdf)
 
-[Resumen de cambios](CAMBIOS.md) · [Manual del técnico](readme.txt) · [Uso desde un pendrive o la red](#pendrive-y-unidad-de-red)
+[Resumen de cambios](CAMBIOS.md) · [Manual del técnico](readme.txt) · [Uso desde un pendrive o la red](#pendrive-y-unidad-de-red) · [Pruebas en dispositivos reales](#pruebas-en-dispositivos-reales)
 
 ## Uso rápido
 
@@ -64,7 +64,7 @@ Después de pedir la contraseña, el script comprueba la identidad de la unidad 
 
 ## Unidad de Windows y TPM
 
-Las rutas de activación con y sin TPM están **verificadas con mocks**. El cifrado real, el arranque y la recuperación quedan pendientes de validación con dispositivos o VM de pruebas.
+En `C:` con TPM se ha [probado en un equipo real](#pruebas-en-dispositivos-reales) el inicio del cifrado, la pausa y el descifrado posterior. La activación de Windows sin TPM se ha probado mediante simulaciones.
 
 Solo la unidad de Windows utiliza el TPM. Si está presente, **[2]** solicita el cifrado con recuperación sin pedir contraseña. Si `Get-Tpm` falla o no devuelve un valor válido, se consulta `Win32_Tpm` por CIM. Si las dos consultas fallan, **[2]** muestra los errores y cancela la activación. La opción **[8]** sigue permitiendo consultar y exportar los protectores disponibles.
 
@@ -115,7 +115,7 @@ Cuando no se guarda archivo durante **[2]**, **[8]** puede volver a mostrar la c
 
 ## Pruebas automatizadas
 
-Desde la raíz, ejecuta:
+Para ejecutar los 97 casos automatizados desde la raíz del proyecto:
 
 ```powershell
 powershell.exe -NoProfile -File .\tests\SinTPM.Tests.ps1
@@ -127,7 +127,19 @@ Las pruebas de arranque comprueban la salida en Home, la falta de herramientas, 
 
 Los informes se escriben y leen en memoria con datos ficticios. Se prueban las rutas USB y de red, los datos de hardware, la rectificación de la contraseña, la detección de duplicados, los formatos anteriores, los reintentos, los fallos de verificación y los resúmenes sin claves.
 
+## Pruebas en dispositivos reales
+
+Se probó el cifrado en dos unidades reales: **un USB** y **`C:` de Windows con TPM**. En ambas se siguió la misma secuencia:
+
+1. Se inició el cifrado con **[2]** y se observó un avance de aproximadamente el **2 %**.
+2. Se pausó el cifrado con **[3]**.
+3. Se descifró la unidad con **[5]**.
+
+La pausa fue intencionada. Estas pruebas parciales no llegaron al 100 % ni comprobaron el desbloqueo o la recuperación con la clave de 48 dígitos.
+
 ### Pruebas reales pendientes
+
+**Windows con TPM:** completa el cifrado de `C:` en un equipo de prueba. Confirma con **[1]** que la unidad está cifrada y la protección está activa. Verifica el arranque normal y la recuperación con la clave de 48 dígitos.
 
 **Red y Excel:** en un entorno de prueba, comprueba el arranque desde una unidad asignada con UAC y una ruta UNC. Exporta dos veces la misma recuperación con **[8]** y comprueba que solo hay una fila por protector. Abre el CSV en Excel y comprueba el reintento tras cerrarlo.
 
