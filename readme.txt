@@ -12,13 +12,18 @@ de manage-bde.
 Esta pensada para tecnicos que administran la unidad de Windows,
 discos secundarios, pendrives y discos externos.
 
-Ademas de las 101 pruebas automatizadas, se probo el cifrado en dos
-unidades reales: un USB y C: de Windows con TPM. En ambas se
-inicio el cifrado [2], se pauso [3] al llegar aproximadamente al
-2 % y despues se descifro la unidad [5]. Quedan pendientes el
-cifrado completo, el desbloqueo y la recuperacion con la clave de
-48 digitos. La activacion de Windows sin TPM se ha probado mediante
-simulaciones. Consulta README.md para mas detalles.
+Ademas de las 101 pruebas automatizadas, se hicieron pruebas en
+equipos reales. El script uso el TPM solo para la unidad de Windows:
+
+  - C: se completo el cifrado con TPM y despues se descifro la unidad.
+  - D: y E: se cifraron con contrasena y se descifraron correctamente.
+
+En una prueba anterior con C: y un pendrive USB se pauso el cifrado
+al llegar aproximadamente al 2 % y despues se descifro cada unidad.
+La prueba del pendrive sigue siendo parcial. Quedan por comprobar el
+arranque con TPM, el desbloqueo con contrasena y la recuperacion con
+la clave de 48 digitos. La activacion de Windows sin TPM se ha probado
+mediante simulaciones. Consulta README.md para mas detalles.
 
 El script:
 

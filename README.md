@@ -64,7 +64,7 @@ Después de pedir la contraseña, el script comprueba la identidad de la unidad 
 
 ## Unidad de Windows y TPM
 
-En `C:` con TPM se ha [probado en un equipo real](#pruebas-en-dispositivos-reales) el inicio del cifrado, la pausa y el descifrado posterior. La activación de Windows sin TPM se ha probado mediante simulaciones.
+En las [pruebas en equipos reales](#pruebas-en-dispositivos-reales) se completó el cifrado de `C:` con TPM y después se descifró la unidad. La activación de Windows sin TPM se ha probado mediante simulaciones.
 
 Solo la unidad de Windows utiliza el TPM. Si está presente, **[2]** solicita el cifrado con recuperación sin pedir contraseña. Si `Get-Tpm` falla o no devuelve un valor válido, se consulta `Win32_Tpm` por CIM. Si las dos consultas fallan, **[2]** muestra los errores y cancela la activación. La opción **[8]** sigue permitiendo consultar y exportar los protectores disponibles.
 
@@ -139,17 +139,21 @@ Los informes se escriben y leen en memoria con datos ficticios. Se simulan diez 
 
 ## Pruebas en dispositivos reales
 
-Se probó el cifrado en dos unidades reales: **un USB** y **`C:` de Windows con TPM**. En ambas se siguió la misma secuencia:
+En los equipos probados, el script utilizó el **TPM solo para la unidad de Windows**. Las unidades de datos solicitaron contraseña aunque el equipo tuviera TPM.
 
-1. Se inició el cifrado con **[2]** y se observó un avance de aproximadamente el **2 %**.
-2. Se pausó el cifrado con **[3]**.
-3. Se descifró la unidad con **[5]**.
+| Unidad | Protección | Resultado |
+| --- | --- | --- |
+| `C:` (Windows) | TPM | Cifrado completo y descifrado posterior correctos. |
+| `D:` (datos) | Contraseña | Cifrado y descifrado correctos. |
+| `E:` (datos) | Contraseña | Cifrado y descifrado correctos. |
 
-La pausa fue intencionada. Estas pruebas parciales no llegaron al 100 % ni comprobaron el desbloqueo o la recuperación con la clave de 48 dígitos.
+En una prueba anterior de **pausa** en `C:` con TPM y en un pendrive USB, se inició el cifrado con **[2]**, se pausó con **[3]** al llegar aproximadamente al **2 %** y se descifró cada unidad con **[5]**. La prueba del pendrive sigue siendo parcial.
 
 ### Pruebas reales pendientes
 
-**Windows con TPM:** completa el cifrado de `C:` en un equipo de prueba. Confirma con **[1]** que la unidad está cifrada y la protección está activa. Verifica el arranque normal y la recuperación con la clave de 48 dígitos.
+**Windows con TPM:** con `C:` cifrada y la protección activa, verifica el arranque normal y, por separado, la recuperación con la clave de 48 dígitos.
+
+**Unidades de datos:** comprueba el desbloqueo de `D:` y `E:` con la contraseña y, por separado, con la clave de recuperación de 48 dígitos. Desbloquear permite acceder a los archivos manteniendo el cifrado; descifrar con **[5]** elimina el cifrado.
 
 **Red y Excel:** en un entorno de prueba, comprueba el arranque desde una unidad asignada con UAC y una ruta UNC. Exporta dos veces la misma recuperación con **[8]** y comprueba que solo hay una fila por protector. Abre el CSV en Excel y comprueba el reintento tras cerrarlo.
 

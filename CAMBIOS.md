@@ -1,5 +1,12 @@
 # Cambios del Administrador de BitLocker
 
+## 21 de diciembre de 2026 · Pruebas en equipos reales
+
+- En `C:` de Windows se completó el cifrado con TPM y después se descifró la unidad.
+- En las unidades de datos `D:` y `E:` se verificaron el cifrado con contraseña y el descifrado. El script utilizó el TPM solo para la unidad de Windows.
+
+Consulta los [resultados y las pruebas pendientes](README.md#pruebas-en-dispositivos-reales).
+
 ## 20 de diciembre de 2026 · Trabajo con varios equipos y exportación para Excel
 
 Cambios desde la [publicación inicial](https://github.com/manlarcoc-ifcd/bitlocker-admin/commit/fd395609f7bac549cbecce8bf775dc2452e8ce78).
@@ -32,4 +39,4 @@ Cambios desde la [publicación inicial](https://github.com/manlarcoc-ifcd/bitloc
 ### Validación
 
 - La [batería de pruebas](tests/SinTPM.Tests.ps1) incluye 101 casos automatizados en Windows PowerShell 5.1 con datos ficticios, entre ellos la exportación de diez equipos a una misma carpeta.
-- En las [pruebas en dispositivos reales](README.md#pruebas-en-dispositivos-reales), tanto en una unidad USB como en `C:` con TPM, el cifrado avanzó hasta aproximadamente el 2 %. A continuación se pausó y se descifró cada unidad. Quedan pendientes el cifrado completo, el desbloqueo y la recuperación con la clave de 48 dígitos.
+- En las primeras pruebas con un USB y `C:` con TPM se pausó el cifrado al llegar aproximadamente al 2 % y después se descifró cada unidad.
