@@ -17,13 +17,26 @@ equipos reales. El script uso el TPM solo para la unidad de Windows:
 
   - C: se completo el cifrado con TPM y despues se descifro la unidad.
   - D: y E: se cifraron con contrasena y se descifraron correctamente.
+  - USB: al ejecutar el script desde el pendrive, [2] pidio otro
+    destino. Al pulsar ENTER sin indicar carpeta, mostro la clave
+    y espero confirmacion. Se guardo la recuperacion fuera del USB
+    y [1] confirmo el cifrado completo y la proteccion activa.
+    En otro equipo se desbloqueo el USB con contrasena y, por
+    separado, con la clave de 48 digitos. En ambos casos se
+    pudieron leer los archivos.
+  - Red: el programa arranco desde una unidad de red asignada con
+    elevacion de permisos (UAC) y desde una ruta UNC.
+  - Excel: dos exportaciones de la misma recuperacion con [8] dejaron
+    una sola fila por protector. Cuando Excel bloqueo el CSV, se
+    cerro Excel y se pulso R para completar la exportacion.
 
 En una prueba anterior con C: y un pendrive USB se pauso el cifrado
 al llegar aproximadamente al 2 % y despues se descifro cada unidad.
-La prueba del pendrive sigue siendo parcial. Quedan por comprobar el
-arranque con TPM, el desbloqueo con contrasena y la recuperacion con
-la clave de 48 digitos. La activacion de Windows sin TPM se ha probado
-mediante simulaciones. Consulta README.md para mas detalles.
+
+Quedan por comprobar el arranque y la recuperacion de C: con TPM,
+asi como el desbloqueo de D: y E: con contrasena y con la clave de
+recuperacion. La activacion de Windows sin TPM se ha probado mediante
+simulaciones. Consulta README.md para mas detalles.
 
 El script:
 

@@ -146,18 +146,27 @@ En los equipos probados, el script utilizó el **TPM solo para la unidad de Wind
 | `C:` (Windows) | TPM | Cifrado completo y descifrado posterior correctos. |
 | `D:` (datos) | Contraseña | Cifrado y descifrado correctos. |
 | `E:` (datos) | Contraseña | Cifrado y descifrado correctos. |
+| Pendrive USB (BitLocker To Go) | Contraseña y clave de recuperación | Cifrado completo, protección activa y desbloqueo correcto con ambos métodos en otro equipo. |
 
-En una prueba anterior de **pausa** en `C:` con TPM y en un pendrive USB, se inició el cifrado con **[2]**, se pausó con **[3]** al llegar aproximadamente al **2 %** y se descifró cada unidad con **[5]**. La prueba del pendrive sigue siendo parcial.
+En una prueba anterior de **pausa** en `C:` con TPM y en un pendrive USB, se inició el cifrado con **[2]**, se pausó con **[3]** al llegar aproximadamente al **2 %** y se descifró cada unidad con **[5]**.
+
+### Pendrive USB
+
+- Al ejecutar el script desde el propio pendrive, **[2]** pidió otro destino para la recuperación. Al pulsar **Enter** sin indicar carpeta, mostró la clave en pantalla y esperó confirmación antes de cifrar.
+- Se guardó la recuperación fuera del USB. La opción **[1]** confirmó que el cifrado había terminado y la protección estaba activa.
+- Tras expulsar el pendrive de forma segura, se conectó a otro equipo Windows. Se comprobó el desbloqueo con la contraseña y, por separado, con la clave de recuperación de 48 dígitos. En ambos casos se pudieron leer los archivos.
+
+### Red y Excel
+
+- **Inicio desde la red:** el programa se inició correctamente desde una unidad de red asignada con elevación de permisos (UAC) y desde una ruta UNC.
+- **Exportación sin duplicados:** al exportar dos veces la misma recuperación con **[8]**, `BitLocker_Inventario.csv` conservó una sola fila por protector.
+- **CSV abierto en Excel:** cuando Excel bloqueó el archivo, se cerró Excel y se pulsó **R**. El reintento guardó y verificó el CSV.
 
 ### Pruebas reales pendientes
 
 **Windows con TPM:** con `C:` cifrada y la protección activa, verifica el arranque normal y, por separado, la recuperación con la clave de 48 dígitos.
 
 **Unidades de datos:** comprueba el desbloqueo de `D:` y `E:` con la contraseña y, por separado, con la clave de recuperación de 48 dígitos. Desbloquear permite acceder a los archivos manteniendo el cifrado; descifrar con **[5]** elimina el cifrado.
-
-**Red y Excel:** en un entorno de prueba, comprueba el arranque desde una unidad asignada con UAC y una ruta UNC. Exporta dos veces la misma recuperación con **[8]** y comprueba que solo hay una fila por protector. Abre el CSV en Excel y comprueba el reintento tras cerrarlo.
-
-**USB:** utiliza un pendrive de prueba con archivos prescindibles. Comprueba que **[2]** pide otro destino si ejecutas el script desde el pendrive y que, si pulsas **Enter**, muestra la clave en pantalla y espera confirmación. Guarda la recuperación fuera del USB, espera a que **[1]** indique cifrado terminado y protección activa y expúlsalo de forma segura. Conéctalo a otro Windows compatible y comprueba el desbloqueo con contraseña y, por separado, con la clave de recuperación. Comprueba que los archivos se pueden leer.
 
 **Windows sin TPM:** en una VM de pruebas sin TPM virtual, toma una instantánea y confirma que `Get-Tpm` indica `TpmPresent = False`. Conecta un USB o añade un segundo disco y ejecuta **[2]** sobre `C:`; si solo existe `C:`, comprueba que pide otro destino, que al pulsar **Enter** muestra la clave y la contraseña en pantalla y espera confirmación (con **N** se cancela sin cifrar). Custodia la clave de recuperación fuera de la VM antes de reiniciar. Comprueba que:
 

@@ -4,6 +4,9 @@
 
 - En `C:` de Windows se completó el cifrado con TPM y después se descifró la unidad.
 - En las unidades de datos `D:` y `E:` se verificaron el cifrado con contraseña y el descifrado. El script utilizó el TPM solo para la unidad de Windows.
+- En un pendrive USB se probaron las dos opciones de recuperación previa al cifrado: guardar la clave fuera del USB y mostrarla en pantalla con confirmación. Tras completar el cifrado, se verificó en otro equipo que tanto la contraseña como la clave de 48 dígitos permitían desbloquear el USB y leer los archivos.
+- Se verificó el inicio desde una unidad de red asignada con elevación de permisos (UAC) y desde una ruta UNC.
+- Dos exportaciones de la misma recuperación con **[8]** dejaron una sola fila por protector en el inventario. El reintento con **R** funcionó tras cerrar Excel.
 
 Consulta los [resultados y las pruebas pendientes](README.md#pruebas-en-dispositivos-reales).
 
